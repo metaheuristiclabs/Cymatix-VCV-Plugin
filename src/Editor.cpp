@@ -13,9 +13,10 @@
 namespace {
 const int EDITOR_DEFAULT_HP = 24;
 const float ED_TOP = 12.0f;        // text area
-const float ED_BOTTOM = 109.0f;
-const float ED_STATUS_Y = 114.0f;  // status line baseline
-const float ED_BTN_Y = 117.0f, ED_BTN_H = 6.0f, ED_BTN_W = 14.0f;
+const float ED_BOTTOM = 103.0f;
+const float ED_STATUS_Y = 108.0f;  // status line baseline
+const float ED_BTN_Y = 110.5f, ED_BTN_H = 6.0f, ED_BTN_W = 14.0f;
+const float ED_LOGO_CY = 122.8f;   // logo centre, at the foot like Hydra and Scenes
 }
 
 struct HydraEditor : Module {
@@ -453,8 +454,8 @@ struct EditorWidget : ModuleWidget {
 		runBtn->box.pos = Vec(inset, mm2px(ED_BTN_Y));
 		revertBtn->box.size = mm2px(Vec(ED_BTN_W + 4.f, ED_BTN_H));
 		revertBtn->box.pos = Vec(inset + mm2px(ED_BTN_W + 2.f), mm2px(ED_BTN_Y));
-		// logo: bottom right, beside the buttons
-		logo->box.pos = Vec(box.size.x - inset - logo->box.size.x, mm2px(ED_BTN_Y + ED_BTN_H / 2) - logo->box.size.y / 2);
+		// logo: centred at the foot, at any width
+		logo->box.pos = Vec((box.size.x - logo->box.size.x) / 2, mm2px(ED_LOGO_CY) - logo->box.size.y / 2);
 	}
 
 	void run() {
@@ -487,6 +488,7 @@ struct EditorWidget : ModuleWidget {
 			if (l != shownLight) {
 				shownLight = l;
 				logo->setSvg(Svg::load(asset::plugin(pluginInstance, l ? "res/Editor-logo-light.svg" : "res/Editor-logo.svg")));
+				layout();
 			}
 			Hydra* h = m->findHydra();
 			if (h != linked) {

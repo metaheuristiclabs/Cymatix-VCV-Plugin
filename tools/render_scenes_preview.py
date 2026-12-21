@@ -15,7 +15,7 @@ PAD_Y = [19.0, 29.16, 39.32, 49.48]
 NAME_Y0, NAME_H = 56.5, 7.5
 IN_X, IN_Y = [10.16, 25.4, 40.64], 75.0
 OUT_X, OUT_Y = [17.78, 33.02], 101.0
-GAP_JACK = 5.8
+GAP_JACK = 7.3
 
 def text(x, y, s, size=2.37, color=INK, anchor="middle", weight=400):
     return f'<text x="{x:.3f}" y="{y:.3f}" font-size="{size}" fill="{color}" text-anchor="{anchor}" font-weight="{weight}">{s}</text>'

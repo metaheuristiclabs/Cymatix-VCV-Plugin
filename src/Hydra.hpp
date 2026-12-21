@@ -43,8 +43,8 @@ const float KNOB_Y = 19.5f;
 const float CV_Y[2] = {39.0f, 53.5f};
 const float SYNC_Y = 72.5f;
 const float OUT_Y = 101.0f;
-const float GAP_ROGAN = 7.6f;  // label gap under the 11.6 mm Davies knob
-const float GAP_JACK = 5.8f;
+const float GAP_ROGAN = 9.1f;  // label baseline under the 11.6 mm Davies knob: about 1.6 mm clear above the letters
+const float GAP_JACK = 7.3f;   // label baseline under a jack: about 1.6 mm clear between the nut and the letters
 const float PLATE_Y0 = 89.5f, PLATE_Y1 = 118.5f;
 const float OPEN_X = 44.45f, OPEN_W = 21.0f, OPEN_H = 7.0f;
 

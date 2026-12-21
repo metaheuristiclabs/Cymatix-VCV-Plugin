@@ -109,10 +109,16 @@ struct Scenes : Module {
 	}
 
 	void seed() {
-		static const char* files[] = {"01-attractor-lattice.js", "02-elliptic-feedback.js", "03-four-curves.js"};
+		static const char* files[NUM_SCENES] = {
+			"01-attractor-lattice.js", "02-elliptic-feedback.js", "03-four-curves.js",
+			"04-cassini-feedback.js", "05-torus-chart.js", "06-spiral-lens.js", "07-devils-curve.js",
+			"08-hypercone.js", "09-klein-loop.js", "10-moshed-rings.js", "11-moshed-folium.js",
+			"12-beat-mosh.js", "13-modular-arithmetic.js", "14-level-set-algebra.js",
+			"15-lissajous-chart.js", "16-moshed-torus.js",
+		};
 		for (int i = 0; i < NUM_SCENES; i++)
 			scenes[i].clear();
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < NUM_SCENES; i++)
 			scenes[i] = readFile(asset::plugin(pluginInstance, std::string("res/scenes/") + files[i]));
 		active = -1;
 		updateMask();

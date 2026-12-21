@@ -69,6 +69,125 @@ outBi(2, () => Math.sin(time * 2))
     }, 120)
   })
 
+  // ------------------------------------------------------------ libraries
+  // Extensions such as hyper-hydra and hydra-datamosh look for the instance here.
+  window.hydraSynth = hydra
+
+  // loadScript works like the Hydra editor's, but loads each address once,
+  // so switching scenes doesn't fetch it again, and fails with a clear message.
+  const scripts = new Map()
+  window.loadScript = (url = '') => {
+    if (!scripts.has(url)) {
+      scripts.set(url, new Promise((resolve, reject) => {
+        const el = document.createElement('script')
+        el.src = url
+        el.onload = () => resolve()
+        el.onerror = () => {
+          scripts.delete(url)
+          el.remove()
+          reject(new Error(`could not load ${url}` + (/^https?:/.test(url) ? ' (it needs the internet)' : '')))
+        }
+        document.head.appendChild(el)
+      }))
+    }
+    return scripts.get(url)
+  }
+
+  // Every setFunction is kept, so the second Hydra that feeds datamosh
+  // knows the same functions (Hydra-FCS curves, for one).
+  const fnDefs = []
+  const copyDef = (d) => JSON.parse(JSON.stringify(d))
+  const baseSetFunction = window.setFunction
+  window.setFunction = (def) => {
+    fnDefs.push(copyDef(def))
+    if (mosh.hydra) mosh.hydra.synth.setFunction(copyDef(def))
+    return baseSetFunction(def)
+  }
+
+  // ---- datamosh: hydra-datamosh by emptyflash, loaded from its GitHub at a fixed commit
+  const DATAMOSH_URL = 'https://cdn.jsdelivr.net/gh/emptyflash/hydra-datamosh@7ad721d3a0e7d56212e6384a92a25eb8f5128ddb/datamosh.js'
+  const mosh = {
+    hydra: null, out: null, feed: null, feedSrc: null, params: null, ready: null,
+    fallback: false, active: false, ctl: { speed: 2, key: 0 }, lastKey: false, lastProcess: 0,
+  }
+  // One feed function for every scene, so the library keeps one encoder and
+  // one source; each scene redraws the feed instead of starting another loop.
+  const moshFeed = (h) => {}
+  // The library only encodes when more than 1/60 s passed since its last
+  // frame, which a 60 Hz screen hits about half the time and a faster screen
+  // never does. Its frames are paced to 20 ms here so it encodes every time.
+  const raf = window.requestAnimationFrame.bind(window)
+  window.requestAnimationFrame = (cb) => {
+    if (cb && cb.name === 'processFrame') {
+      const wait = (t) => {
+        const now = performance.now()
+        if (now - mosh.lastProcess >= 20) { mosh.lastProcess = now; cb(t) } else raf(wait)
+      }
+      return raf(wait)
+    }
+    return raf(cb)
+  }
+  async function moshInit () {
+    const c = document.createElement('canvas')
+    mosh.hydra = new Hydra({
+      canvas: c, width: 640, height: 360,
+      makeGlobal: false, autoLoop: false, detectAudio: false, enableStreamCapture: false,
+    })
+    for (const d of fnDefs) mosh.hydra.synth.setFunction(copyDef(d))
+    window.newHydra = mosh.hydra // the library uses this instance as the feed
+    if (typeof VideoEncoder === 'undefined' || typeof VideoDecoder === 'undefined') {
+      mosh.fallback = true
+      mosh.out = hydra.createSource(hydra.s.length)
+      mosh.out.init({ src: mosh.hydra.canvas })
+      log('this browser has no WebCodecs, so datamosh scenes play without the mosh', true)
+      return
+    }
+    const lib = await import(DATAMOSH_URL)
+    mosh.params = { hydra }
+    // speed is read for every encoded frame, so CV can drive it
+    Object.defineProperty(mosh.params, 'speed', {
+      get: () => clamp(Math.round(+num(mosh.ctl.speed) || 1), 1, 16),
+      set: () => {},
+      enumerable: true,
+    })
+    mosh.out = await lib.datamosh(moshFeed, mosh.params)
+    mosh.feed = mosh.hydra.s[mosh.hydra.s.length - 1]
+    mosh.feedSrc = mosh.feed.src
+  }
+  // mosh(h => h.osc().out(), { speed, key }) returns a source for src().
+  // speed: frames repeated per frame (1 to 16, a number or a CV function).
+  // key: a function; when it goes high the mosh resets to a clean frame.
+  window.mosh = async (patch, opts = {}) => {
+    if (!mosh.ready) {
+      mosh.ready = moshInit().catch((e) => {
+        mosh.ready = null
+        throw new Error(`datamosh: ${e.message || e}` + (/fetch|import|load/i.test(String(e)) ? ' (it needs the internet)' : ''))
+      })
+    }
+    await mosh.ready
+    mosh.ctl = { speed: opts.speed ?? 2, key: opts.key ?? 0 }
+    if (mosh.feed) mosh.feed.src = mosh.feedSrc
+    patch(mosh.hydra.synth)
+    if (mosh.params) mosh.params.keyFrame = true
+    mosh.active = true
+    return mosh.out
+  }
+  // A scene without mosh() lets the encoder rest.
+  function moshIdle () {
+    if (!mosh.active) return
+    mosh.active = false
+    if (mosh.feed) mosh.feed.src = null
+    if (mosh.hydra) mosh.hydra.synth.solid().out()
+  }
+  function moshTick (dt) {
+    if (!mosh.active) return
+    let k = false
+    try { k = +num(mosh.ctl.key) > 0.5 } catch (e) {}
+    if (k && !mosh.lastKey && mosh.params) mosh.params.keyFrame = true
+    mosh.lastKey = k
+    if (mosh.fallback) mosh.hydra.tick(dt)
+  }
+
   // ------------------------------------------------------------ helpers
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
   const num = (v) => (typeof v === 'function' ? v() : v)
@@ -299,7 +418,7 @@ outBi(2, () => Math.sin(time * 2))
       log(String(e), true)
       return false
     }
-    if (all) clearOuts()
+    if (all) { clearOuts(); moshIdle() }
     // async wrapper, the way the Hydra editor runs code, so `await` works
     const wrapped = `(async () => {\n${code}\n})()`
     try {
@@ -397,6 +516,7 @@ outBi(2, () => Math.sin(time * 2))
     grabbedThisFrame = false
 
     if (rack.bpm > 0) window.bpm = rack.bpm
+    moshTick(dt)
     try {
       hydra.tick(dt)
     } catch (e) {
@@ -449,5 +569,5 @@ outBi(2, () => Math.sin(time * 2))
   setStatus()
   connect()
   requestAnimationFrame(frame)
-  window.__hydraBridge = { rack, outs, outVolts, run, loadCode }
+  window.__hydraBridge = { rack, outs, outVolts, run, loadCode, mosh }
 })()

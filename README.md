@@ -105,7 +105,19 @@ All of Hydra works here. See the [Hydra documentation](https://hydra.ojack.xyz/d
 3. Edit the code in the browser and press **Ctrl+Shift+Enter**. The change is saved into the active scene.
 4. Press an empty pad to copy the patch that's running into it, then edit it into a variation.
 
-Pads 1 to 3 start with three example scenes: Attractor Lattice, Elliptic Feedback and Four Curves. All scenes are saved in the Rack patch.
+All 16 pads start with example scenes, and all scenes are saved in the Rack patch. Pads 4 to 16 put algebraic curves inside the feedback loop, so the picture keeps its structure instead of fading to noise. Each scene lists its knobs and CV in its first comment lines.
+
+| Pads | Scenes | Library |
+|---|---|---|
+| 1 to 3 | Attractor Lattice, Elliptic Feedback, Four Curves | Hydra only |
+| 4 to 9, 15 | Cassini Feedback, Torus Chart, Spiral Lens, Devil's Curve, Hypercone, Klein Loop, Lissajous Chart | [Hydra-FCS](https://github.com/ymaltsman/Hydra-FCS) |
+| 10, 11, 12, 16 | Moshed Rings, Moshed Folium, Beat Mosh, Moshed Torus | [hydra-datamosh](https://github.com/emptyflash/hydra-datamosh) with Hydra-FCS |
+| 13 | Modular Arithmetic | [hydra-arithmetics](https://github.com/geikha/hyper-hydra/blob/main/doc/hydra-arithmetics.md) |
+| 14 | Level Set Algebra | hydra-arithmetics with Hydra-FCS |
+
+On a Scenes module from an earlier version, choose **Restore example scenes** in its right-click menu to get the new pads. That replaces all 16 pads, so copy any scene you changed first.
+
+In the datamosh scenes, CV 1 sets how hard it moshes and a gate on CV 2 resets it to a clean frame (Beat Mosh resets on each beat from CLK). Datamosh needs a browser with WebCodecs, such as a current Chrome, Edge or Firefox; without it these scenes play without the mosh.
 
 | Jack | What it does |
 |---|---|
@@ -119,7 +131,7 @@ The pads can be mapped to MIDI with Rack's MIDI-MAP module. The right-click menu
 
 ## Example patches
 
-The `examples` folder has the three example scenes, plus three shorter patches to paste into the editor:
+The `examples` folder has the 16 example scenes, plus three shorter patches to paste into the editor:
 
 - **clock-sync.js:** shapes change on each beat and turn once per bar, with a gate per beat and a bar ramp sent back to Rack
 - **picture-to-cv.js:** four points of the picture become four voltages, so the image plays your patch
@@ -136,16 +148,19 @@ If it doesn't appear, open `log.txt` in the user folder and search for `Metaheur
 
 ## Good to know
 
-- **How it works:** the module runs a small web server on your own computer (`127.0.0.1`, port 7400 or the next free one) and the real `hydra-synth` library renders in your browser. Nothing goes over the internet.
+- **How it works:** the module runs a small web server on your own computer (`127.0.0.1`, port 7400 or the next free one) and the real `hydra-synth` library renders in your browser. The module sends nothing over the internet; only scenes that load an extension fetch it from the web.
 - **Several windows:** you can open the page in more than one browser window. The newest one drives the outputs and the preview, and the editors stay in step.
 - **Several modules:** each Hydra module takes its own port. The address is shown under OPEN.
 - **Shared patches:** Hydra code saved in a patch runs in your browser when you open the page, like opening someone's Hydra link. Read code in patches from people you don't know.
-- **Offline:** hydra-synth is included, so the page works without internet. Hydra extensions loaded with `loadScript` need internet.
+- **Offline:** hydra-synth and hydra-arithmetics are included, so the page and pads 1 to 3 and 13 work without internet. Hydra-FCS and hydra-datamosh load from their authors' GitHub at a fixed version (through the jsDelivr CDN) the first time a scene uses them, so those pads need internet.
+- **Extensions:** `await loadScript(url)` works as in the Hydra editor and loads each address once. `await mosh(h => h.osc().out(), { speed, key })` wraps hydra-datamosh and returns a source for `src()`; `speed` (1 to 16) and `key` can be numbers or CV functions.
 
 ## Licenses
 
 - This plugin: GPL-3.0-or-later (`LICENSE-GPLv3.txt`).
 - `res/web/hydra-synth.js`: hydra-synth 1.4.0 by Olivia Jack and contributors, AGPL-3.0, included unchanged (`res/web/hydra-synth-LICENSE.txt`). Source: https://github.com/hydra-synth/hydra-synth
 - Figtree font: SIL Open Font License (`res/fonts/Figtree-OFL.txt`).
+- `res/web/hydra-arithmetics.js`: from hyper-hydra by geikha, GPL-3.0, included unchanged apart from a note at the top. Source: https://github.com/geikha/hyper-hydra
+- Hydra-FCS by Yoni Maltsman and hydra-datamosh by emptyflash are not included. Their repositories carry no license, so the scenes load them from their own GitHub repositories at run time.
 - The Metaheuristic Labs logo (`res/mhlabs-logo.svg`) is Metaheuristic Labs artwork. Its "metaheuristic" word is converted to outlines in Liberation Sans (`tools/logo_text_to_paths.py`).
 - The panel style is modeled after the Signal Function Set modules by Stuart Frederich-Smith. No code or panel art from that plugin is included.

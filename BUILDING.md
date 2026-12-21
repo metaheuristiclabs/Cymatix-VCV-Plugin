@@ -29,7 +29,7 @@ If Windows asks whether Rack can use the network: the module's server only liste
 | `src/Hydra.cpp` | The module, panel drawing, preview screen, resize handle and knob |
 | `src/Hydra.hpp` | The Hydra module and the shared panel style |
 | `src/Scenes.cpp` | The Scenes expander: 16 stored patches, pads, NEXT, RST and SEL |
-| `res/scenes/` | The example scenes that pads 1 to 3 start with |
+| `res/scenes/` | The 16 example scenes the pads start with |
 | `src/bridge.cpp`, `src/bridge.hpp` | The local HTTP and WebSocket server. No Rack dependency, so it can be tested alone |
 | `res/Hydra.svg`, `res/Scenes.svg` | Panel art, written by `tools/make_panel.py`. Labels are drawn at runtime in Figtree, since Rack ignores text in panel SVGs |
 | `res/mhlabs-logo.svg` | The logo, with its text converted to outlines by `tools/logo_text_to_paths.py` |

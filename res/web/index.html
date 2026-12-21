@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydra · VCV Rack</title>
+<style>
+@font-face { font-family: Figtree; src: url(Figtree-Regular.ttf); font-weight: 400; }
+@font-face { font-family: Figtree; src: url(Figtree-SemiBold.ttf); font-weight: 600; }
+:root {
+  --face: #2a2a2d; --plate: #121214; --ink: #e6e6ea; --soft: #8c8c96;
+  --rule: #4e4e56; --accent: #43d6e3; --error: #ff6b6b;
+}
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { font-family: Figtree, system-ui, sans-serif; color: var(--ink); }
+#hydra { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui.hidden > :not(#toast) { display: none; }
+#bar {
+  pointer-events: auto; position: absolute; top: 0; left: 0; right: 0; height: 34px;
+  display: flex; align-items: center; gap: 6px; padding: 0 10px;
+  background: rgba(42, 42, 45, 0.92); border-bottom: 1px solid #1e1e21;
+  font-size: 12px; letter-spacing: 0.02em;
+}
+#bar .title { font-weight: 600; margin-right: 8px; }
+#dot { width: 8px; height: 8px; border-radius: 50%; background: #245e66; }
+#dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+#status { color: var(--soft); margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bar button {
+  font: inherit; color: var(--ink); background: var(--plate); border: 1px solid var(--rule);
+  border-radius: 4px; padding: 4px 9px; cursor: pointer;
+}
+#bar button:hover { border-color: var(--accent); }
+#bar button.on { border-color: var(--accent); color: var(--accent); }
+#editor {
+  pointer-events: auto; position: absolute; top: 34px; left: 0; width: min(760px, 100vw); bottom: 28px;
+  box-sizing: border-box; padding: 14px 16px; margin: 0; border: 0; outline: 0; resize: none;
+  background: transparent; color: #fff; caret-color: var(--accent);
+  font: 14px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  text-shadow: 0 0 3px #000, 0 0 6px #000, 0 0 1px #000; tab-size: 2; white-space: pre; overflow: auto;
+}
+#editor::selection { background: rgba(67, 214, 227, 0.35); }
+#log {
+  pointer-events: auto; position: absolute; left: 0; right: 0; bottom: 0; min-height: 28px;
+  box-sizing: border-box; padding: 6px 12px; font: 12px/16px ui-monospace, Consolas, monospace;
+  background: rgba(18, 18, 20, 0.88); color: var(--soft); white-space: pre-wrap;
+}
+#log.error { color: var(--error); }
+#help {
+  pointer-events: auto; position: absolute; top: 46px; right: 12px; width: min(470px, calc(100vw - 24px));
+  max-height: calc(100vh - 92px); overflow: auto; box-sizing: border-box; padding: 14px 16px;
+  background: rgba(42, 42, 45, 0.96); border: 1px solid #1e1e21; border-radius: 6px; font-size: 13px; line-height: 1.45;
+}
+#help[hidden] { display: none; }
+#help h2 { font-size: 13px; font-weight: 600; margin: 12px 0 6px; color: var(--accent); letter-spacing: 0.04em; }
+#help h2:first-child { margin-top: 0; }
+#help code { font: 12px ui-monospace, Consolas, monospace; color: #fff; }
+#help table { border-collapse: collapse; width: 100%; }
+#help td { padding: 3px 0; vertical-align: top; border-top: 1px solid #38383d; }
+#help td:first-child { white-space: nowrap; padding-right: 12px; }
+#help p { margin: 6px 0; color: var(--soft); }
+#toast {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  padding: 8px 14px; border-radius: 6px; background: rgba(18, 18, 20, 0.85); color: var(--soft);
+  font-size: 12px; opacity: 0; transition: opacity 0.4s;
+}
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="hydra"></canvas>
+<div id="ui">
+  <div id="bar">
+    <span class="title">HYDRA</span>
+    <span id="dot"></span>
+    <span id="status">connecting to VCV Rack…</span>
+    <button id="run" title="Run all (Ctrl+Shift+Enter)">Run</button>
+    <button id="mic" title="Use the microphone as Hydra's audio input (a.fft)">Mic</button>
+    <button id="helpBtn" title="Functions for CV in and out">CV help</button>
+    <button id="full" title="Fullscreen (Ctrl+Shift+F)">Fullscreen</button>
+    <button id="hide" title="Hide the editor (Ctrl+Shift+H)">Hide</button>
+  </div>
+  <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+  <div id="help" hidden>
+    <h2>CV INTO HYDRA</h2>
+    <p>Each call returns a function, so it can go straight into any Hydra argument and is read every frame.</p>
+    <table>
+      <tr><td><code>uni(n, min, max)</code></td><td>0 to 10 V on CV n mapped to min..max (default 0..1)</td></tr>
+      <tr><td><code>bi(n, min, max)</code></td><td>-5 to +5 V on CV n mapped to min..max (default -1..1)</td></tr>
+      <tr><td><code>voct(n, base)</code></td><td>1 V/oct: base × 2<sup>V</sup> (default base 1)</td></tr>
+      <tr><td><code>gate(n, thresh)</code></td><td>1 while CV n is at or over thresh volts (default 1 V), else 0</td></tr>
+      <tr><td><code>knob(n, min, max)</code></td><td>panel knob K1..K4 mapped to min..max</td></tr>
+      <tr><td><code>cv(n)</code></td><td>raw volts on CV n, as a number</td></tr>
+      <tr><td><code>patched(n)</code></td><td>true when a cable is in CV n</td></tr>
+      <tr><td><code>beat(mul)</code></td><td>beats counted from CLK since RST, smooth between pulses</td></tr>
+      <tr><td><code>phase(mul)</code></td><td>position inside the beat, 0..1 (mul 0.25 = per bar of 4)</td></tr>
+    </table>
+    <p>Add <code>.lag(seconds)</code> to smooth one, or <code>.step(size)</code> to quantize it. Call it with <code>()</code> to get the number now: <code>() =&gt; uni(1)() * 2</code>.</p>
+    <h2>HYDRA OUT TO CV</h2>
+    <table>
+      <tr><td><code>outUni(n, fn, min, max)</code></td><td>min..max to 0 to 10 V on OUT n (default 0..1)</td></tr>
+      <tr><td><code>outBi(n, fn, min, max)</code></td><td>min..max to -5 to +5 V on OUT n (default -1..1)</td></tr>
+      <tr><td><code>outGate(n, fn, thresh)</code></td><td>10 V while fn is at or over thresh (default 0.5), else 0 V</td></tr>
+      <tr><td><code>outVolts(n, fn)</code></td><td>volts as they are, clamped to ±10 V</td></tr>
+      <tr><td><code>pixel(x, y, ch)</code></td><td>brightness 0..1 of the output at x, y (0..1); ch is "l", "r", "g" or "b"</td></tr>
+      <tr><td><code>average(ch)</code></td><td>average brightness of the whole output, 0..1</td></tr>
+    </table>
+    <p><code>fn</code> can be a number or a function. Running all the code (Ctrl+Shift+Enter) clears the outputs first.</p>
+    <h2>CLOCK</h2>
+    <p>A clock in CLK sets Hydra's <code>bpm</code>, so <code>[1,2,3].fast(1)</code> follows Rack's tempo. RST sets <code>time</code> and the beat count back to 0. Pulses per beat are in the module's right-click menu.</p>
+    <h2>KEYS</h2>
+    <table>
+      <tr><td><code>Ctrl+Shift+Enter</code></td><td>run all and save it in the Rack patch</td></tr>
+      <tr><td><code>Ctrl+Enter</code></td><td>run the current line</td></tr>
+      <tr><td><code>Alt+Enter</code></td><td>run the current block</td></tr>
+      <tr><td><code>Ctrl+Shift+H</code></td><td>hide or show the editor</td></tr>
+      <tr><td><code>Ctrl+Shift+F</code></td><td>fullscreen</td></tr>
+    </table>
+    <p>The Hydra reference is at hydra.ojack.xyz/docs.</p>
+  </div>
+  <div id="log"></div>
+  <div id="toast"></div>
+</div>
+<script src="hydra-synth.js"></script>
+<script src="bridge.js"></script>
+</body>
+</html>

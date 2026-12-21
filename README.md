@@ -1,0 +1,124 @@
+# Hydra for VCV Rack
+
+**Metaheuristic Labs · Hydra** runs a live-coded [Hydra](https://hydra.ojack.xyz/docs/) video synth from VCV Rack. Rack voltages drive the visuals, the visuals can send voltages back into Rack, and a resizable screen on the panel shows a live preview.
+
+![Hydra panel](screenshots/panel-mockup.png)
+
+## Quick start
+
+1. Install the plugin (see [Install](#install)) and add **Hydra** to your rack.
+2. Press **OPEN**. The visualizer opens in your web browser, already running an example patch. The dot on the button lights when the page is connected.
+3. Patch an LFO into **CV 1** (0 to 10 V) and another into **CV 2** (±5 V). The stripes and their motion follow the LFOs.
+4. Patch **OUT 1** to a filter cutoff. It carries the brightness at the centre of the picture as 0 to 10 V.
+5. Edit the code in the browser and press **Ctrl+Shift+Enter** to run it. The code is saved in your Rack patch.
+
+Put the browser window on a second screen or projector and press **Ctrl+Shift+F** for fullscreen. The panel screen stays as a monitor in the rack.
+
+## The panel
+
+| Control | What it does |
+|---|---|
+| **K1 to K4** | Four knobs, read in Hydra with `knob(n)` |
+| **CV 1 to CV 8** | Voltage inputs, read with `uni`, `bi`, `voct`, `gate` or `cv` |
+| **CLK** | Clock input. Sets Hydra's `bpm` and drives `beat()` and `phase()` |
+| **RST** | Reset input. Sets Hydra's `time` and the beat count back to 0 |
+| **OPEN** | Opens the visualizer in your browser. Double-clicking the screen does the same |
+| **OUT 1 to OUT 4** | Voltage outputs, set from Hydra with `outUni`, `outBi`, `outGate` or `outVolts`. The bars under them show the level |
+| **Screen** | Live preview of the visuals. Drag the module's right edge to resize it, from 12 HP (no screen) to 96 HP |
+
+**Right-click menu:** open or copy the page address, choose the port, preview size (off, small, medium, large), smoothing on the outputs, and clock pulses per beat (1, 2, 4, 8 or 24).
+
+## Using voltages in Hydra
+
+Each input call returns a function, so it goes straight into any Hydra argument and is read on every frame.
+
+```js
+osc(uni(1, 4, 60), bi(2, -0.2, 0.2), 1.2)   // CV 1 sets the stripes, CV 2 scrolls them
+  .rotate(bi(3, -3.14, 3.14))               // CV 3 turns the picture
+  .modulate(noise(knob(1, 0.5, 6)), knob(2, 0, 0.4))
+  .out()
+
+outUni(1, () => pixel(0.5, 0.5))           // centre brightness to OUT 1, 0 to 10 V
+outBi(2, () => Math.sin(time * 2))         // a sine to OUT 2, ±5 V
+```
+
+### Voltages in
+
+| Call | Gives you |
+|---|---|
+| `uni(n, min, max)` | 0 to 10 V on CV n, scaled to min..max (default 0..1) |
+| `bi(n, min, max)` | -5 to +5 V on CV n, scaled to min..max (default -1..1) |
+| `voct(n, base)` | 1 V/oct pitch: `base × 2^volts`, so the visuals follow a melody |
+| `gate(n, thresh)` | 1 while CV n is at or above `thresh` volts (default 1 V), otherwise 0 |
+| `knob(n, min, max)` | Knob K1 to K4, scaled to min..max |
+| `cv(n)` | The raw voltage on CV n, as a number |
+| `patched(n)` | true when a cable is plugged into CV n |
+| `beat(mul)` | Beats counted from CLK since the last reset |
+| `phase(mul)` | Position inside the beat, 0 to 1. `phase(0.25)` cycles once per bar of 4 |
+
+Add `.lag(seconds)` to smooth a value or `.step(size)` to quantize it, for example `uni(1).lag(0.2)`. To use a value inside your own arrow function, call it: `() => uni(1)() * 2`. Create a `.lag()` once in a `const`, outside the arrow function.
+
+### Voltages out
+
+| Call | Sends |
+|---|---|
+| `outUni(n, value, min, max)` | min..max as 0 to 10 V on OUT n (default 0..1) |
+| `outBi(n, value, min, max)` | min..max as -5 to +5 V on OUT n (default -1..1) |
+| `outGate(n, value, thresh)` | 10 V while the value is at or above `thresh` (default 0.5), otherwise 0 V |
+| `outVolts(n, value)` | The value as volts, limited to ±10 V |
+
+`value` can be a number or a function. Two helpers read the picture:
+
+| Call | Gives you |
+|---|---|
+| `pixel(x, y, ch)` | Brightness 0 to 1 at x, y (each 0 to 1). `ch` is `'l'` for brightness, or `'r'`, `'g'`, `'b'` |
+| `average(ch)` | Average brightness of the whole picture |
+
+Outputs update about 60 times a second and are smoothed so the steps don't click. Turn **Smooth outputs** off in the menu for sharp gates. Running all the code clears the outputs first, so an output you delete from the code returns to 0 V.
+
+## The editor
+
+| Keys | Action |
+|---|---|
+| Ctrl+Shift+Enter | Run all the code and save it in the Rack patch |
+| Ctrl+Enter | Run the current line, or the selection |
+| Alt+Enter | Run the current block |
+| Ctrl+Shift+H | Hide or show the editor |
+| Ctrl+Shift+F | Fullscreen |
+
+The top bar has **CV help** (this function list), **Mic** (turns on Hydra's microphone input, `a.fft`), **Fullscreen** and **Hide**. Add `?scale=0.5` to the page address to render at half resolution on a slower computer.
+
+All of Hydra works here. See the [Hydra documentation](https://hydra.ojack.xyz/docs/) for its sources, effects and examples.
+
+## Example patches
+
+The `examples` folder has three patches to paste into the editor:
+
+- **clock-sync.js:** shapes change on each beat and turn once per bar, with a gate per beat and a bar ramp sent back to Rack
+- **picture-to-cv.js:** four points of the picture become four voltages, so the image plays your patch
+- **pitch-and-gate.js:** a V/OCT pitch sets the stripe count and a gate lights the picture
+
+## Install
+
+1. Download the `.vcvplugin` file for your system from the Releases page.
+2. In Rack, choose **Help > Open user folder** and open the `plugins-win-x64` folder (`plugins-mac-x64`, `plugins-mac-arm64` or `plugins-lin-x64` on other systems).
+3. Copy the `.vcvplugin` file into that folder, directly and not inside a subfolder, then restart Rack.
+4. Right-click the rack and search for **Hydra**.
+
+If it doesn't appear, open `log.txt` in the user folder and search for `MetaheuristicLabs`. To build the plugin yourself, see [BUILDING.md](BUILDING.md).
+
+## Good to know
+
+- **How it works:** the module runs a small web server on your own computer (`127.0.0.1`, port 7400 or the next free one) and the real `hydra-synth` library renders in your browser. Nothing goes over the internet.
+- **Several windows:** you can open the page in more than one browser window. The newest one drives the outputs and the preview, and the editors stay in step.
+- **Several modules:** each Hydra module takes its own port. The address is shown under OPEN.
+- **Shared patches:** Hydra code saved in a patch runs in your browser when you open the page, like opening someone's Hydra link. Read code in patches from people you don't know.
+- **Offline:** hydra-synth is included, so the page works without internet. Hydra extensions loaded with `loadScript` need internet.
+
+## Licenses
+
+- This plugin: GPL-3.0-or-later (`LICENSE-GPLv3.txt`).
+- `res/web/hydra-synth.js`: hydra-synth 1.4.0 by Olivia Jack and contributors, AGPL-3.0, included unchanged (`res/web/hydra-synth-LICENSE.txt`). Source: https://github.com/hydra-synth/hydra-synth
+- Figtree font: SIL Open Font License (`res/fonts/Figtree-OFL.txt`).
+- The Metaheuristic Labs logo (`res/mhlabs-logo.svg`) is Metaheuristic Labs artwork. Its "metaheuristic" word is converted to outlines in Liberation Sans (`tools/logo_text_to_paths.py`).
+- The panel style is modeled after the Signal Function Set modules by Stuart Frederich-Smith. No code or panel art from that plugin is included.

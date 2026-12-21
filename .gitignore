@@ -1,0 +1,7 @@
+build/
+dist/
+plugin.dll
+plugin.so
+plugin.dylib
+*.vcvplugin
+.DS_Store

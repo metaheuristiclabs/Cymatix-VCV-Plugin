@@ -28,7 +28,9 @@ Put the browser window on a second screen or projector and press **Ctrl+Shift+F*
 
 **Right-click menu:** open or copy the page address, choose the port, the panel preview size, smoothing on the outputs, and clock pulses per beat (1, 2, 4, 8 or 24).
 
-**Panel preview:** **Auto**, the default, sizes the preview to the screen's real pixel size, counting Rack's zoom and your monitor, up to 1024 px wide, so it stays sharp on a wide module. You can also fix it at 128, 256, 384, 768 or 1024 px, or turn it off. Larger previews cost more CPU in the browser and in Rack, so above 384 px they update 20 times a second, and above 768 px 15 times a second.
+**Panel preview:** **Auto**, the default, sizes the preview to the screen's real pixel size, counting Rack's zoom and your monitor, up to 1024 px wide, so it stays sharp on a wide module. You can also fix it at 128, 256, 384, 768 or 1024 px, or turn it off.
+
+**Preview in the screen:** **Fit**, the default, shows the whole picture with dark bars where the shapes differ. **Fill** covers the whole screen and crops the edges that don't fit. **Stretch** covers the screen and squashes the picture to its shape. With Auto, Fill asks for enough pixels to stay sharp after the crop. Larger previews cost more CPU in the browser and in Rack, so above 384 px they update 20 times a second, and above 768 px 15 times a second.
 
 ## Using voltages in Hydra
 

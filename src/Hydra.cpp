@@ -173,7 +173,9 @@ struct PreviewScreen : OpaqueWidget {
 			float bw = (box.size.x - 2 * pad) * pxPerUnit;
 			float bh = (box.size.y - 2 * pad) * pxPerUnit;
 			float aspect = frame.w > 0 && frame.h > 0 ? (float) frame.w / frame.h : 16.f / 9.f;
-			float w = std::min(bw, bh * aspect);  // the picture is letterboxed
+			// width of the picture as drawn: letterboxed for Fit, cropped for Fill
+			int mode = module->previewScale;
+			float w = mode == PREVIEW_FIT ? std::min(bw, bh * aspect) : mode == PREVIEW_FILL ? std::max(bw, bh * aspect) : bw;
 			want = clamp((int) std::round(w / 32.f) * 32, 64, hb::MAX_PREVIEW);
 		}
 		int cur = module->bridge.previewWidth.load();
@@ -226,17 +228,31 @@ struct PreviewScreen : OpaqueWidget {
 				nvgUpdateImage(vg, image, frame.rgba.data());
 				dirty = false;
 			}
-			// contain the frame in the screen, letterboxed
+			// Fit: whole picture, letterboxed. Fill: covers the screen, edges cropped.
+			// Stretch: covers the screen, aspect ignored.
 			float pad = mm2px(0.6f);
 			float bw = box.size.x - 2 * pad, bh = box.size.y - 2 * pad;
-			float scale = std::min(bw / imageW, bh / imageH);
-			float w = imageW * scale, h = imageH * scale;
+			int mode = module->previewScale;
+			float w, h;
+			if (mode == PREVIEW_STRETCH) {
+				w = bw;
+				h = bh;
+			}
+			else {
+				float sx = bw / imageW, sy = bh / imageH;
+				float scale = mode == PREVIEW_FILL ? std::max(sx, sy) : std::min(sx, sy);
+				w = imageW * scale;
+				h = imageH * scale;
+			}
 			float x = pad + (bw - w) / 2, y = pad + (bh - h) / 2;
+			nvgSave(vg);
+			nvgIntersectScissor(vg, pad, pad, bw, bh);
 			NVGpaint p = nvgImagePattern(vg, x, y, w, h, 0.f, image, 1.f);
 			nvgBeginPath(vg);
-			nvgRect(vg, x, y, w, h);
+			nvgRect(vg, std::max(x, pad), std::max(y, pad), std::min(w, bw), std::min(h, bh));
 			nvgFillPaint(vg, p);
 			nvgFill(vg);
+			nvgRestore(vg);
 		}
 		else {
 			auto semi = font("Figtree-SemiBold.ttf");
@@ -439,6 +455,7 @@ struct HydraWidget : ModuleWidget {
 				if (widths[i] >= 0)
 					m->bridge.previewWidth = widths[i];
 			}));
+		menu->addChild(createIndexPtrSubmenuItem("Preview in the screen", {"Fit (whole picture)", "Fill (crop the edges)", "Stretch"}, &m->previewScale));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Voltages"));
 		menu->addChild(createBoolPtrMenuItem("Smooth outputs", "", &m->smoothOutputs));

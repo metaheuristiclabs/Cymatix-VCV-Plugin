@@ -49,6 +49,7 @@ const float PLATE_Y0 = 89.5f, PLATE_Y1 = 118.5f;
 const float OPEN_X = 44.45f, OPEN_W = 21.0f, OPEN_H = 7.0f;
 
 const int DEFAULT_PORT = 7400;
+enum PreviewScale { PREVIEW_FIT, PREVIEW_FILL, PREVIEW_STRETCH };
 
 inline NVGcolor PLATE_C() { return nvgRGB(0x12, 0x12, 0x14); }
 
@@ -81,6 +82,7 @@ struct Hydra : Module {
 	int preferredPort = DEFAULT_PORT;
 	bool smoothOutputs = true;
 	int ppqn = 1;
+	int previewScale = PREVIEW_FIT;
 	int previewWidth = -1;  // -1 = Auto: match the screen's real pixel width
 
 	dsp::SchmittTrigger clkTrig, rstTrig;
@@ -191,6 +193,7 @@ struct Hydra : Module {
 		json_object_set_new(rootJ, "smoothOutputs", json_boolean(smoothOutputs));
 		json_object_set_new(rootJ, "ppqn", json_integer(ppqn));
 		json_object_set_new(rootJ, "preview", json_integer(previewWidth));
+		json_object_set_new(rootJ, "previewScale", json_integer(previewScale));
 		std::string code = bridge.getCode();
 		json_object_set_new(rootJ, "code", json_stringn(code.data(), code.size()));
 		return rootJ;
@@ -205,6 +208,8 @@ struct Hydra : Module {
 			smoothOutputs = json_boolean_value(j);
 		if (json_t* j = json_object_get(rootJ, "ppqn"))
 			ppqn = clamp((int) json_integer_value(j), 1, 96);
+		if (json_t* j = json_object_get(rootJ, "previewScale"))
+			previewScale = clamp((int) json_integer_value(j), 0, 2);
 		// "preview" replaced "previewWidth" when Auto came in; older patches get Auto.
 		if (json_t* j = json_object_get(rootJ, "preview")) {
 			previewWidth = clamp((int) json_integer_value(j), -1, hb::MAX_PREVIEW);

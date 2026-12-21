@@ -24,7 +24,7 @@ const float SC_OUT_Y = 101.0f;
 const float VOLTS_PER_SCENE = 10.f / NUM_SCENES;         // 0.625 V
 
 // "// Metaheuristic Labs · Hydra: Attractor Lattice" -> "Attractor Lattice"
-std::string sceneName(const std::string& code) {
+std::string sceneName(const std::string& code, size_t maxLen = 26) {
 	std::string line;
 	size_t start = code.find_first_not_of(" \t\r\n");
 	if (start == std::string::npos)
@@ -42,9 +42,28 @@ std::string sceneName(const std::string& code) {
 	if (a == std::string::npos)
 		return "untitled";
 	line = line.substr(a, b - a + 1);
-	if (line.size() > 26)
-		line = line.substr(0, 25) + "…";
+	if (line.size() > maxLen)
+		line = line.substr(0, maxLen - 1) + "…";
 	return line;
+}
+
+// The same code with its name, the first comment line, set to `name`.
+std::string withName(const std::string& code, std::string name) {
+	for (char& c : name)
+		if (c == '\n' || c == '\r')
+			c = ' ';
+	size_t start = code.find_first_not_of(" \t\r\n");
+	if (start == std::string::npos)
+		return "// Metaheuristic Labs · Hydra: " + name + "\n";
+	size_t end = code.find('\n', start);
+	std::string line = code.substr(start, end == std::string::npos ? std::string::npos : end - start);
+	std::string rest = end == std::string::npos ? "" : code.substr(end);
+	if (line.compare(0, 2, "//") == 0) {
+		size_t colon = line.rfind(':');
+		std::string head = colon != std::string::npos ? line.substr(0, colon + 1) : std::string("// Metaheuristic Labs · Hydra:");
+		return code.substr(0, start) + head + " " + name + rest;
+	}
+	return "// Metaheuristic Labs · Hydra: " + name + "\n" + code;
 }
 
 std::string readFile(const std::string& path) {
@@ -306,6 +325,30 @@ static void setPad(Scenes* m, int index, const std::string& code, const char* wh
 	APP->history->push(h);
 }
 
+// "Rename" field in a pad's menu: Enter saves the new name.
+struct PadNameField : ui::TextField {
+	Scenes* m = nullptr;
+	int index = 0;
+	void onSelectKey(const SelectKeyEvent& e) override {
+		if (e.action == GLFW_PRESS && (e.key == GLFW_KEY_ENTER || e.key == GLFW_KEY_KP_ENTER)) {
+			std::string name = getText();
+			if (m && !name.empty() && !m->scenes[index].empty()) {
+				std::string code = withName(m->scenes[index], name);
+				setPad(m, index, code, "rename");
+				// keep the running copy in step, so a later edit keeps the new name
+				Hydra* h = m->findHydra();
+				if (h && m->active.load() == index)
+					h->bridge.setCode(code);
+			}
+			if (ui::MenuOverlay* overlay = getAncestorOfType<ui::MenuOverlay>())
+				overlay->requestDelete();
+			e.consume(this);
+			return;
+		}
+		ui::TextField::onSelectKey(e);
+	}
+};
+
 struct ScenePad : app::Switch {
 	Scenes* sm = nullptr;
 	int index = 0;
@@ -373,6 +416,19 @@ struct ScenePad : app::Switch {
 				m->active = i;
 			}
 		}, !linked));
+		if (!m->scenes[i].empty()) {
+			menu->addChild(createMenuLabel("Name (type, then Enter)"));
+			PadNameField* nameField = new PadNameField;
+			nameField->m = m;
+			nameField->index = i;
+			nameField->box.size.x = 180;
+			std::string current = sceneName(m->scenes[i], 1000);
+			if (current == "untitled")
+				current = "";
+			nameField->setText(current);
+			nameField->selectAll();
+			menu->addChild(nameField);
+		}
 		menu->addChild(createMenuItem("Randomize into this pad", m->scenes[i].empty() ? "" : "replaces it", [=]() {
 			if (Hydra* h = m->findHydra()) {
 				std::string code = randompatch::make(std::random_device{}());
@@ -396,7 +452,7 @@ struct ScenePad : app::Switch {
 			if (m->active.load() == i)
 				m->active = -1;
 		}, m->scenes[i].empty()));
-		menu->addChild(createMenuLabel("Edit > Undo takes back a save, randomize, paste or clear"));
+		menu->addChild(createMenuLabel("Edit > Undo takes back a save, randomize, paste, rename or clear"));
 	}
 };
 

@@ -134,9 +134,10 @@ Right-click a pad for its own menu:
 - **Save the running patch here:** stores the patch Hydra is running, as last run with Ctrl+Shift+Enter, in that pad.
 - **Randomize into this pad:** makes a new random patch, stores it in the pad and plays it.
 - **Copy** and **Paste:** copy a pad's code to the clipboard, and paste the clipboard into a pad. The clipboard is the system one, so you can also paste into the browser editor or a text file.
+- **Name:** type a new name and press Enter. The name is the first comment line of the scene's code, so it goes along with Copy and Paste.
 - **Clear this pad.**
 
-Each of these can be taken back with Edit > Undo. To make a variation, copy a pad, paste it into an empty pad, press that pad, edit it in the browser and press Ctrl+Shift+Enter.
+Each of these, renaming included, can be taken back with Edit > Undo. To make a variation, copy a pad, paste it into an empty pad, press that pad, edit it in the browser and press Ctrl+Shift+Enter.
 
 **Randomize the running patch**, in the module's right-click menu, plays a new random patch without changing any pad, and lets go of the active pad so your edits don't land on it. Random patches are plain Hydra, so they work offline: a seed shape, a feedback loop that warps and recolors it, and K1 to K4 and CV 1 to 4 wired to the shape, warp, color, trail, spin and zoom. The dice are only rolled when the patch is made; the patch itself has no random values, so your Rack modulators drive it.
 

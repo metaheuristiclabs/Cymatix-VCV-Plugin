@@ -81,7 +81,10 @@ outBi(2, () => Math.sin(time * 2))
       scripts.set(url, new Promise((resolve, reject) => {
         const el = document.createElement('script')
         el.src = url
-        el.onload = () => resolve()
+        // a first load from the web can take a moment, so say so
+        const remote = /^https?:/.test(url)
+        if (remote) setTimeout(() => log(`loading ${url.replace(/^https?:\/\/[^/]+\/(gh\/)?/, '').split('@')[0]} from the web…`), 0)
+        el.onload = () => { if (remote) log('ran all'); resolve() }
         el.onerror = () => {
           scripts.delete(url)
           el.remove()
@@ -142,6 +145,7 @@ outBi(2, () => Math.sin(time * 2))
       log('this browser has no WebCodecs, so datamosh scenes play without the mosh', true)
       return
     }
+    setTimeout(() => log('loading hydra-datamosh from the web…'), 0)
     const lib = await import(DATAMOSH_URL)
     mosh.params = { hydra }
     // speed is read for every encoded frame, so CV can drive it
@@ -153,6 +157,7 @@ outBi(2, () => Math.sin(time * 2))
     mosh.out = await lib.datamosh(moshFeed, mosh.params)
     mosh.feed = mosh.hydra.s[mosh.hydra.s.length - 1]
     mosh.feedSrc = mosh.feed.src
+    log('ran all')
   }
   // mosh(h => h.osc().out(), { speed, key }) returns a source for src().
   // speed: frames repeated per frame (1 to 16, a number or a CV function).

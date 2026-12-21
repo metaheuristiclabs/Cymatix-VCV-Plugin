@@ -6,6 +6,7 @@
 // copies the code Hydra is running into it, so you can branch a variation.
 // Everything is saved in the Rack patch.
 #include "Hydra.hpp"
+#include "RandomPatch.hpp"
 
 namespace {
 
@@ -233,6 +234,16 @@ struct Scenes : Module {
 		}
 	}
 
+	/** Puts a new random patch in Hydra. No pad changes: the active pad is let go,
+	so later edits aren't saved over it. Save it to a pad from the pad's menu. */
+	void randomize() {
+		Hydra* h = findHydra();
+		if (!h)
+			return;
+		h->bridge.setCode(randompatch::make(std::random_device{}()));
+		active = -1;
+	}
+
 	json_t* dataToJson() override {
 		json_t* rootJ = json_object();
 		json_t* arr = json_array();
@@ -262,6 +273,31 @@ struct Scenes : Module {
 };
 
 // ------------------------------------------------------------------ widgets
+
+// Undo for saving over or clearing a pad.
+struct PadChange : history::ModuleAction {
+	int index = 0;
+	std::string before, after;
+	void apply(const std::string& code) {
+		if (Scenes* m = dynamic_cast<Scenes*>(APP->engine->getModule(moduleId))) {
+			m->scenes[index] = code;
+			m->updateMask();
+		}
+	}
+	void undo() override { apply(before); }
+	void redo() override { apply(after); }
+};
+
+static void setPad(Scenes* m, int index, const std::string& code, const char* what) {
+	PadChange* h = new PadChange;
+	h->name = string::f("%s scene %d", what, index + 1);
+	h->moduleId = m->id;
+	h->index = index;
+	h->before = m->scenes[index];
+	h->after = code;
+	h->redo();
+	APP->history->push(h);
+}
 
 struct ScenePad : app::Switch {
 	Scenes* sm = nullptr;
@@ -315,6 +351,45 @@ struct ScenePad : app::Switch {
 			}
 		}
 		app::Switch::drawLayer(args, layer);
+	}
+
+	void appendContextMenu(Menu* menu) override {
+		if (!sm)
+			return;
+		Scenes* m = sm;
+		int i = index;
+		bool linked = m->linkedHydra != nullptr;
+		menu->addChild(new MenuSeparator);
+		menu->addChild(createMenuItem("Save the running patch here", m->scenes[i].empty() ? "" : "replaces it", [=]() {
+			if (Hydra* h = m->findHydra()) {
+				setPad(m, i, h->bridge.getCode(), "save over");
+				m->active = i;
+			}
+		}, !linked));
+		menu->addChild(createMenuItem("Randomize into this pad", m->scenes[i].empty() ? "" : "replaces it", [=]() {
+			if (Hydra* h = m->findHydra()) {
+				std::string code = randompatch::make(std::random_device{}());
+				setPad(m, i, code, "randomize");
+				h->bridge.setCode(code);
+				m->active = i;
+			}
+		}, !linked));
+		menu->addChild(createMenuItem("Copy", "", [=]() {
+			glfwSetClipboardString(APP->window->win, m->scenes[i].c_str());
+		}, m->scenes[i].empty()));
+		const char* clip = glfwGetClipboardString(APP->window->win);
+		bool canPaste = clip && clip[0];
+		menu->addChild(createMenuItem("Paste", m->scenes[i].empty() ? "" : "replaces it", [=]() {
+			const char* c = glfwGetClipboardString(APP->window->win);
+			if (c && c[0])
+				setPad(m, i, c, "paste into");
+		}, !canPaste));
+		menu->addChild(createMenuItem("Clear this pad", "", [=]() {
+			setPad(m, i, "", "clear");
+			if (m->active.load() == i)
+				m->active = -1;
+		}, m->scenes[i].empty()));
+		menu->addChild(createMenuLabel("Edit > Undo takes back a save, randomize, paste or clear"));
 	}
 };
 
@@ -474,9 +549,11 @@ struct ScenesWidget : ModuleWidget {
 			m->active = -1;
 			m->updateMask();
 		}));
+		menu->addChild(createMenuItem("Randomize the running patch", "", [=]() { m->randomize(); }, !m->linkedHydra));
 		menu->addChild(createMenuItem("Restore the example scenes", "", [=]() { m->seed(); }));
 		menu->addChild(createIndexPtrSubmenuItem("Panel theme", THEME_NAMES, &m->panelTheme));
 		menu->addChild(createMenuLabel("Press an empty pad to copy the running patch into it"));
+		menu->addChild(createMenuLabel("Right-click a pad to save the running patch over it"));
 	}
 };
 

@@ -81,7 +81,7 @@ struct Hydra : Module {
 	int preferredPort = DEFAULT_PORT;
 	bool smoothOutputs = true;
 	int ppqn = 1;
-	int previewWidth = 256;
+	int previewWidth = -1;  // -1 = Auto: match the screen's real pixel width
 
 	dsp::SchmittTrigger clkTrig, rstTrig;
 	double samplesSinceClock = 0.0;
@@ -110,7 +110,8 @@ struct Hydra : Module {
 
 	void startBridge() {
 		bridge.webRoot = asset::plugin(pluginInstance, "res/web");
-		bridge.previewWidth = previewWidth;
+		if (previewWidth >= 0)
+			bridge.previewWidth = previewWidth;
 		if (!bridge.start(preferredPort))
 			WARN("Hydra: could not open a local port from %d", preferredPort);
 		else
@@ -189,7 +190,7 @@ struct Hydra : Module {
 		json_object_set_new(rootJ, "port", json_integer(preferredPort));
 		json_object_set_new(rootJ, "smoothOutputs", json_boolean(smoothOutputs));
 		json_object_set_new(rootJ, "ppqn", json_integer(ppqn));
-		json_object_set_new(rootJ, "previewWidth", json_integer(previewWidth));
+		json_object_set_new(rootJ, "preview", json_integer(previewWidth));
 		std::string code = bridge.getCode();
 		json_object_set_new(rootJ, "code", json_stringn(code.data(), code.size()));
 		return rootJ;
@@ -204,9 +205,11 @@ struct Hydra : Module {
 			smoothOutputs = json_boolean_value(j);
 		if (json_t* j = json_object_get(rootJ, "ppqn"))
 			ppqn = clamp((int) json_integer_value(j), 1, 96);
-		if (json_t* j = json_object_get(rootJ, "previewWidth")) {
-			previewWidth = clamp((int) json_integer_value(j), 0, 512);
-			bridge.previewWidth = previewWidth;
+		// "preview" replaced "previewWidth" when Auto came in; older patches get Auto.
+		if (json_t* j = json_object_get(rootJ, "preview")) {
+			previewWidth = clamp((int) json_integer_value(j), -1, hb::MAX_PREVIEW);
+			if (previewWidth >= 0)
+				bridge.previewWidth = previewWidth;
 		}
 		if (json_t* j = json_object_get(rootJ, "code"))
 			bridge.setCode(std::string(json_string_value(j) ? json_string_value(j) : "", json_string_length(j)));

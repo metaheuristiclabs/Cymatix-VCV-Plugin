@@ -20,6 +20,8 @@ int main(int argc, char** argv) {
 
 	hb::Bridge b;
 	b.webRoot = argv[1];
+	if (getenv("HB_PREVIEW"))
+		b.previewWidth = atoi(getenv("HB_PREVIEW"));
 	if (!b.start(atoi(argv[2]))) {
 		printf("start failed\n");
 		return 1;

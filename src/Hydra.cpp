@@ -158,7 +158,28 @@ struct PreviewScreen : OpaqueWidget {
 	void step() override {
 		if (module && module->bridge.copyFrame(frame, frame.serial))
 			dirty = true;
+		if (module && module->previewWidth < 0)
+			updateAutoWidth();
 		OpaqueWidget::step();
+	}
+
+	// Auto: ask the page for a preview as wide as the screen really is on the
+	// display, counting Rack's zoom and the monitor's pixel ratio, up to 1024 px.
+	void updateAutoWidth() {
+		int want = 0;
+		if (visible && box.size.x > 0.f) {
+			float pxPerUnit = getAbsoluteZoom() * APP->window->pixelRatio;
+			float pad = mm2px(0.6f);
+			float bw = (box.size.x - 2 * pad) * pxPerUnit;
+			float bh = (box.size.y - 2 * pad) * pxPerUnit;
+			float aspect = frame.w > 0 && frame.h > 0 ? (float) frame.w / frame.h : 16.f / 9.f;
+			float w = std::min(bw, bh * aspect);  // the picture is letterboxed
+			want = clamp((int) std::round(w / 32.f) * 32, 64, hb::MAX_PREVIEW);
+		}
+		int cur = module->bridge.previewWidth.load();
+		// change only on a real difference, so zooming doesn't resize every frame
+		if (want == 0 || cur == 0 || std::abs(want - cur) > cur / 8)
+			module->bridge.previewWidth = want;
 	}
 
 	void onButton(const ButtonEvent& e) override {
@@ -377,6 +398,9 @@ struct HydraWidget : ModuleWidget {
 		Hydra* m = dynamic_cast<Hydra*>(module);
 		if (m) {
 			box.size.x = m->width * RACK_GRID_WIDTH;
+			// Auto with the screen hidden (12 HP): no preview needed
+			if (m->previewWidth < 0 && !screen->visible)
+				m->bridge.previewWidth = 0;
 		}
 		layout();
 		ModuleWidget::step();
@@ -400,12 +424,20 @@ struct HydraWidget : ModuleWidget {
 					}));
 			}
 		}));
-		menu->addChild(createIndexSubmenuItem("Panel preview", {"Off", "Small (128 px)", "Medium (256 px)", "Large (384 px)"},
-			[=]() { return m->previewWidth <= 0 ? 0 : m->previewWidth <= 128 ? 1 : m->previewWidth <= 256 ? 2 : 3; },
+		menu->addChild(createIndexSubmenuItem("Panel preview",
+			{"Auto (sharp at any size)", "Off", "Small (128 px)", "Medium (256 px)", "Large (384 px)", "Extra large (768 px)", "Max (1024 px)"},
+			[=]() {
+				static const int widths[] = {-1, 0, 128, 256, 384, 768, 1024};
+				for (int i = 0; i < 7; i++)
+					if (m->previewWidth == widths[i])
+						return i;
+				return 0;
+			},
 			[=](size_t i) {
-				static const int widths[] = {0, 128, 256, 384};
+				static const int widths[] = {-1, 0, 128, 256, 384, 768, 1024};
 				m->previewWidth = widths[i];
-				m->bridge.previewWidth = widths[i];
+				if (widths[i] >= 0)
+					m->bridge.previewWidth = widths[i];
 			}));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Voltages"));

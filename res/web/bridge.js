@@ -156,7 +156,7 @@ outBi(2, () => Math.sin(time * 2))
 
   function grabFrame (width) {
     const aspect = canvas.height / canvas.width
-    const w = Math.max(16, Math.min(512, Math.round(width)))
+    const w = Math.max(16, Math.min(1024, Math.round(width)))
     const h = Math.max(9, Math.round(w * aspect))
     if (grab.width !== w || grab.height !== h) { grab.width = w; grab.height = h }
     grabCtx.drawImage(canvas, 0, 0, w, h)
@@ -405,8 +405,10 @@ outBi(2, () => Math.sin(time * 2))
 
     // Preview for the panel screen, from the primary page only
     const pw = rack.primary && connected ? rack.previewWidth : 0
-    const sendPreview = pw > 0 && now - lastPreview >= 1000 / Math.max(1, rack.previewFps) &&
-      ws && ws.bufferedAmount < 1 << 20
+    // big previews cost more to copy, so they go a little less often
+    const previewFps = Math.min(rack.previewFps, pw > 768 ? 15 : pw > 384 ? 20 : 30)
+    const sendPreview = pw > 0 && now - lastPreview >= 1000 / Math.max(1, previewFps) &&
+      ws && ws.bufferedAmount < 1 << 22
     if (sendPreview || wantPixels || outs.some(Boolean)) {
       // pixel() may already have grabbed this frame; grab at preview size if we send one
       if (sendPreview && (!grabbedThisFrame || grab.width !== Math.round(pw))) grabFrame(pw)

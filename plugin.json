@@ -7,9 +7,9 @@
   "author": "Juan",
   "authorEmail": "",
   "authorUrl": "",
-  "pluginUrl": "https://github.com/metaheuristiclabs/VCV-Plugins",
-  "manualUrl": "https://github.com/metaheuristiclabs/VCV-Plugins#readme",
-  "sourceUrl": "https://github.com/metaheuristiclabs/VCV-Plugins",
+  "pluginUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin",
+  "manualUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin#readme",
+  "sourceUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin",
   "donateUrl": "",
   "changelogUrl": "",
   "modules": [

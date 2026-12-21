@@ -220,6 +220,28 @@ outBi(2, () => Math.sin(time * 2))
     return f
   }
 
+  // lfo(rate, min, max, shape, offset): a smooth oscillator for second-order
+  // control. rate is in Hz and may be a function (a knob, a CV or another lfo),
+  // and the phase is accumulated, so turning the rate never makes it jump.
+  // shape: 'sine' or 'tri'. offset (0 to 1) starts it part way round, so two
+  // lfos can run in quadrature. RST puts every lfo back to its start.
+  let lfos = []
+  window.lfo = (rate = 0.1, min = -1, max = 1, shape = 'sine', offset = 0) => {
+    const st = { phase: offset % 1, start: offset % 1, last: null }
+    lfos.push(st)
+    return signal(() => {
+      const now = performance.now()
+      const dt = st.last === null ? 0 : Math.min(0.1, (now - st.last) / 1000)
+      st.last = now
+      st.phase = (st.phase + (+num(rate) || 0) * dt) % 1
+      if (st.phase < 0) st.phase += 1
+      const p = st.phase
+      const w = shape === 'tri' ? (p < 0.25 ? 4 * p : p < 0.75 ? 2 - 4 * p : 4 * p - 4) : Math.sin(2 * Math.PI * p)
+      return min + (w + 1) / 2 * (max - min)
+    })
+  }
+  const lfoReset = () => { for (const st of lfos) st.phase = st.start }
+
   // ------------------------------------------------------------ CV in
   window.cv = (n = 1) => rack.cv[chan(n, NUM_IN)]
   window.patched = (n = 1) => !!rack.con[chan(n, NUM_IN)]
@@ -267,7 +289,7 @@ outBi(2, () => Math.sin(time * 2))
   window.outBi = (n, fn, min = -1, max = 1) =>
     setOut(n, fn, (v) => -5 + 10 * clamp((v - min) / ((max - min) || 1), 0, 1))
   window.outGate = (n, fn, thresh = 0.5) => setOut(n, fn, (v) => (v >= thresh ? 10 : 0))
-  window.clearOuts = () => { outs.fill(null); outVolts.fill(0) }
+  window.clearOuts = () => { outs.fill(null); outVolts.fill(0); lfos = [] }
 
   // ------------------------------------------------------------ reading the picture
   // A small copy of the output, used for pixel()/average() and the panel preview.
@@ -402,6 +424,7 @@ outBi(2, () => Math.sin(time * 2))
   }
 
   function onReset () {
+    lfoReset()
     hydra.synth.time = 0
     window.time = 0
     rack.beats = 0

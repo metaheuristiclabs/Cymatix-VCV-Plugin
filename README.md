@@ -61,6 +61,7 @@ outBi(2, () => Math.sin(time * 2))         // a sine to OUT 2, ±5 V
 | `patched(n)` | true when a cable is plugged into CV n |
 | `beat(mul)` | Beats counted from CLK since the last reset |
 | `phase(mul)` | Position inside the beat, 0 to 1. `phase(0.25)` cycles once per bar of 4 |
+| `lfo(rate, min, max, shape, offset)` | A smooth oscillator for second-order control: `rate` in Hz can be a knob, a CV or another `lfo`, and turning it never makes the output jump. `shape` is `'sine'` or `'tri'`, `offset` (0 to 1) starts it part way round. RST puts it back to its start. `lfo(knob(1, 0, 0.5), -0.1, 0.1)` |
 
 Add `.lag(seconds)` to smooth a value or `.step(size)` to quantize it, for example `uni(1).lag(0.2)`. To use a value inside your own arrow function, call it: `() => uni(1)() * 2`. Create a `.lag()` once in a `const`, outside the arrow function.
 

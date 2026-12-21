@@ -153,7 +153,7 @@ The pads can be mapped to MIDI with Rack's MIDI-MAP module. The right-click menu
 3. Edit it and press **Ctrl+Enter** (or Shift+Enter, or **RUN**). It runs in the browser and is saved in the Rack patch and into the active Scenes pad, the same as Ctrl+Shift+Enter in the browser.
 4. The line under the text shows the browser's status, with errors in red. **REVERT** throws away your edit and shows the running patch again.
 
-Tab indents by two spaces, and the mouse wheel scrolls long patches. The right-click menu sets the width (16 to 48 HP) and the panel theme. The browser page still has to be open, since that's where Hydra renders.
+Long patches scroll with the mouse wheel over the text, the scrollbar on the right (drag it or click the track), the arrow keys, Page Up and Page Down, and Ctrl+Home or Ctrl+End; the view follows the cursor. Tab indents by two spaces. The right-click menu sets the width (16 to 48 HP) and the panel theme. The browser page still has to be open, since that's where Hydra renders.
 
 ## Example patches
 

@@ -8,6 +8,7 @@
 // so the order Hydra, Scenes, Editor works too.
 #include "Hydra.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace {
 const int EDITOR_DEFAULT_HP = 24;
@@ -61,53 +62,295 @@ static const Palette& editorPalette(HydraEditor* m) {
 
 struct EditorWidget;
 
+// The code text field. Rack's own text field draws all the text and only
+// lays out its first 32 rows for the caret and clicks, so this one does its
+// own layout: wrapped rows, a scroll offset, a scrollbar you can drag, the
+// mouse wheel, and the view following the cursor. Editing, selection and the
+// clipboard still come from Rack's TextField.
 struct CodeField : app::LedDisplayTextField {
 	EditorWidget* ew = nullptr;
-	float scroll = 0.f;      // px scrolled down
-	float lineH = 14.f;      // measured from the font
+
+	struct Row { int start, end, next; };
+	std::vector<Row> rows;
+	std::string laidText;
+	float laidWidth = -1.f;
+	float lineH = 14.f;
+	float scroll = 0.f;          // px scrolled down
 	int lastCursor = -1;
+	std::string lastText;
+	bool draggingBar = false;
+	float barGrab = 0.f;         // where on the thumb the drag started
 
-	void onSelectKey(const SelectKeyEvent& e) override;
+	static constexpr float PAD = 5.f;
+	static constexpr float BAR_W = 7.f;
+	static constexpr float FONT = 12.f;
 
-	int lineCount() {
-		return 1 + (int) std::count(text.begin(), text.end(), '\n');
+	float viewH() { return box.size.y - 2 * PAD; }
+	float contentH() { return std::max(1, (int) rows.size()) * lineH; }
+	float maxScroll() { return std::max(0.f, contentH() - viewH()); }
+	float textW() { return box.size.x - 2 * PAD - BAR_W; }
+
+	bool setFont(NVGcontext* vg) {
+		std::shared_ptr<window::Font> f = APP->window->loadFont(fontPath);
+		if (!f || f->handle < 0)
+			return false;
+		nvgFontFaceId(vg, f->handle);
+		nvgFontSize(vg, FONT);
+		nvgTextLetterSpacing(vg, 0.f);
+		nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
+		return true;
 	}
-	float maxScroll() {
-		return std::max(0.f, lineCount() * lineH - (box.size.y - 10.f));
+
+	/** Wraps the text into rows at the current width. */
+	void relayout(NVGcontext* vg) {
+		if (text == laidText && box.size.x == laidWidth && !rows.empty())
+			return;
+		nvgSave(vg);
+		nvgResetTransform(vg);
+		if (!setFont(vg)) {
+			nvgRestore(vg);
+			return;
+		}
+		float lh = 0.f;
+		nvgTextMetrics(vg, nullptr, nullptr, &lh);
+		if (lh > 1.f)
+			lineH = lh;
+		rows.clear();
+		const char* base = text.c_str();
+		const char* p = base;
+		const char* end = base + text.size();
+		NVGtextRow buf[64];
+		while (p < end) {
+			int n = nvgTextBreakLines(vg, p, end, std::max(20.f, textW()), buf, 64);
+			if (n <= 0)
+				break;
+			for (int i = 0; i < n; i++)
+				rows.push_back({(int) (buf[i].start - base), (int) (buf[i].end - base), (int) (buf[i].next - base)});
+			const char* next = buf[n - 1].next;
+			if (next <= p)
+				break;
+			p = next;
+		}
+		// a trailing newline starts an empty last row
+		if (rows.empty() || (!text.empty() && text.back() == '\n'))
+			rows.push_back({(int) text.size(), (int) text.size(), (int) text.size()});
+		nvgRestore(vg);
+		laidText = text;
+		laidWidth = box.size.x;
 	}
+
+	int rowOf(int pos) {
+		for (int r = 0; r < (int) rows.size(); r++) {
+			if (pos < rows[r].next || r == (int) rows.size() - 1)
+				return r;
+			if (pos <= rows[r].end && rows[r].next == rows[r].end)
+				return r;
+		}
+		return 0;
+	}
+
+	/** x of a text position within its row. */
+	float xOf(NVGcontext* vg, int r, int pos) {
+		const Row& row = rows[r];
+		if (pos <= row.start)
+			return 0.f;
+		const char* base = text.c_str();
+		return nvgTextBounds(vg, 0, 0, base + row.start, base + std::min(pos, row.end), nullptr);
+	}
+
+	/** Text position nearest to x in row r. */
+	int posAt(NVGcontext* vg, int r, float x) {
+		const Row& row = rows[r];
+		const char* base = text.c_str();
+		int best = row.start;
+		float bestD = 1e9f;
+		NVGglyphPosition g[512];
+		int n = nvgTextGlyphPositions(vg, 0, 0, base + row.start, base + row.end, g, 512);
+		for (int i = 0; i <= n; i++) {
+			float gx = i < n ? g[i].minx : (n > 0 ? g[n - 1].maxx : 0.f);
+			int pos = i < n ? (int) (g[i].str - base) : row.end;
+			float d = std::fabs(gx - x);
+			if (d < bestD) {
+				bestD = d;
+				best = pos;
+			}
+		}
+		return best;
+	}
+
+	void ensureCursorVisible() {
+		int r = rowOf(cursor);
+		float y = r * lineH;
+		if (y < scroll)
+			scroll = y;
+		else if (y + lineH > scroll + viewH())
+			scroll = y + lineH - viewH();
+		scroll = clamp(scroll, 0.f, maxScroll());
+	}
+
+	void step() override {
+		relayout(APP->window->vg);
+		if (cursor != lastCursor || text != lastText) {
+			lastCursor = cursor;
+			lastText = text;
+			ensureCursorVisible();
+		}
+		scroll = clamp(scroll, 0.f, maxScroll());
+		app::LedDisplayTextField::step();
+	}
+
+	void draw(const DrawArgs& args) override {
+		Widget::draw(args);
+	}
+
+	void drawLayer(const DrawArgs& args, int layer) override {
+		if (layer == 1) {
+			NVGcontext* vg = args.vg;
+			relayout(vg);
+			nvgSave(vg);
+			nvgScissor(vg, 0, 0, box.size.x, box.size.y);
+			if (setFont(vg)) {
+				bool selected = APP->event->getSelectedWidget() == this;
+				int selA = std::min(cursor, selection), selB = std::max(cursor, selection);
+				int first = std::max(0, (int) (scroll / lineH));
+				int last = std::min((int) rows.size() - 1, (int) ((scroll + viewH()) / lineH) + 1);
+				const char* base = text.c_str();
+				for (int r = first; r <= last; r++) {
+					const Row& row = rows[r];
+					float y = PAD + r * lineH - scroll;
+					// selection
+					if (selected && selA != selB && selA <= row.next && selB >= row.start) {
+						float x0 = xOf(vg, r, std::max(selA, row.start));
+						float x1 = selB >= row.next ? textW() : xOf(vg, r, std::min(selB, row.end));
+						nvgBeginPath(vg);
+						nvgRect(vg, PAD + x0, y, std::max(2.f, x1 - x0), lineH);
+						nvgFillColor(vg, nvgTransRGBA(ACCENT, 90));
+						nvgFill(vg);
+					}
+					nvgFillColor(vg, color);
+					if (row.end > row.start)
+						nvgText(vg, PAD, y, base + row.start, base + row.end);
+				}
+				// caret
+				if (selected && !rows.empty()) {
+					int r = rowOf(cursor);
+					float y = PAD + r * lineH - scroll;
+					float x = xOf(vg, r, cursor);
+					nvgBeginPath(vg);
+					nvgRect(vg, PAD + x - 0.5f, y, 1.5f, lineH);
+					nvgFillColor(vg, ACCENT);
+					nvgFill(vg);
+				}
+				if (text.empty() && !selected) {
+					nvgFillColor(vg, nvgTransRGBA(color, 110));
+					nvgTextBox(vg, PAD, PAD, textW(), placeholder.c_str(), nullptr);
+				}
+			}
+			// scrollbar
+			if (maxScroll() > 0.f) {
+				float trackX = box.size.x - BAR_W + 1.5f, trackY = PAD, trackH = viewH();
+				float thumbH = std::max(18.f, trackH * viewH() / contentH());
+				float thumbY = trackY + (trackH - thumbH) * (scroll / maxScroll());
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, trackX, trackY, BAR_W - 3.f, trackH, 2.f);
+				nvgFillColor(vg, nvgRGBA(255, 255, 255, 18));
+				nvgFill(vg);
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, trackX, thumbY, BAR_W - 3.f, thumbH, 2.f);
+				nvgFillColor(vg, draggingBar ? ACCENT : nvgRGBA(255, 255, 255, 90));
+				nvgFill(vg);
+			}
+			nvgRestore(vg);
+		}
+		Widget::drawLayer(args, layer);
+	}
+
+	int getTextPosition(math::Vec mousePos) override {
+		NVGcontext* vg = APP->window->vg;
+		relayout(vg);
+		if (rows.empty())
+			return 0;
+		nvgSave(vg);
+		nvgResetTransform(vg);
+		int pos = 0;
+		if (setFont(vg)) {
+			int r = clamp((int) std::floor((mousePos.y - PAD + scroll) / lineH), 0, (int) rows.size() - 1);
+			pos = posAt(vg, r, mousePos.x - PAD);
+		}
+		nvgRestore(vg);
+		return pos;
+	}
+
+	bool onBar(math::Vec p) { return maxScroll() > 0.f && p.x >= box.size.x - BAR_W - 1.f; }
+
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS && onBar(e.pos)) {
+			// grab the thumb, or jump the view to where the track was clicked
+			float trackH = viewH();
+			float thumbH = std::max(18.f, trackH * viewH() / contentH());
+			float thumbY = PAD + (trackH - thumbH) * (scroll / maxScroll());
+			if (e.pos.y < thumbY || e.pos.y > thumbY + thumbH)
+				scroll = clamp((e.pos.y - PAD - thumbH / 2) / (trackH - thumbH) * maxScroll(), 0.f, maxScroll());
+			draggingBar = true;
+			barGrab = e.pos.y;
+			e.consume(this);
+			return;
+		}
+		app::LedDisplayTextField::onButton(e);
+	}
+
+	void onDragMove(const DragMoveEvent& e) override {
+		if (draggingBar) {
+			float zoom = getAbsoluteZoom();
+			float dy = e.mouseDelta.y / (zoom > 0.f ? zoom : 1.f);
+			float trackH = viewH();
+			float thumbH = std::max(18.f, trackH * viewH() / contentH());
+			if (trackH - thumbH > 1.f)
+				scroll = clamp(scroll + dy / (trackH - thumbH) * maxScroll(), 0.f, maxScroll());
+			return;
+		}
+		app::LedDisplayTextField::onDragMove(e);
+	}
+
+	void onDragHover(const DragHoverEvent& e) override {
+		if (draggingBar) {
+			e.consume(this);
+			return;
+		}
+		app::LedDisplayTextField::onDragHover(e);
+	}
+
+	void onDragEnd(const DragEndEvent& e) override {
+		draggingBar = false;
+		app::LedDisplayTextField::onDragEnd(e);
+	}
+
 	void onHoverScroll(const HoverScrollEvent& e) override {
+		// always take the wheel over the text, so Rack doesn't scroll instead
 		scroll = clamp(scroll - e.scrollDelta.y, 0.f, maxScroll());
 		e.consume(this);
 	}
-	void step() override {
-		// measure the line height the way the text is drawn
-		std::shared_ptr<window::Font> f = APP->window->loadFont(fontPath);
-		if (f && f->handle >= 0) {
-			NVGcontext* vg = APP->window->vg;
-			nvgSave(vg);
-			nvgFontFaceId(vg, f->handle);
-			nvgFontSize(vg, 12);
-			float lh = 0.f;
-			nvgTextMetrics(vg, nullptr, nullptr, &lh);
-			nvgRestore(vg);
-			if (lh > 1.f)
-				lineH = lh;
+
+	/** Moves the cursor by whole rows, keeping its x. */
+	void moveRows(int delta, bool extend) {
+		NVGcontext* vg = APP->window->vg;
+		relayout(vg);
+		if (rows.empty())
+			return;
+		nvgSave(vg);
+		nvgResetTransform(vg);
+		if (setFont(vg)) {
+			int r = rowOf(cursor);
+			float x = xOf(vg, r, cursor);
+			int nr = clamp(r + delta, 0, (int) rows.size() - 1);
+			cursor = (nr == r && delta < 0) ? rows[0].start : (nr == r && delta > 0) ? (int) text.size() : posAt(vg, nr, x);
+			if (!extend)
+				selection = cursor;
 		}
-		// keep the cursor in view as you type or move
-		if (cursor != lastCursor) {
-			lastCursor = cursor;
-			int line = (int) std::count(text.begin(), text.begin() + clamp(cursor, 0, (int) text.size()), '\n');
-			float y = line * lineH;
-			float viewH = box.size.y - 10.f;
-			if (y - scroll < 0.f)
-				scroll = y;
-			else if (y + lineH - scroll > viewH)
-				scroll = y + lineH - viewH;
-		}
-		scroll = clamp(scroll, 0.f, maxScroll());
-		textOffset.y = 5.f - scroll;
-		app::LedDisplayTextField::step();
+		nvgRestore(vg);
 	}
+
+	void onSelectKey(const SelectKeyEvent& e) override;
 };
 
 struct EditorButton : OpaqueWidget {
@@ -286,6 +529,7 @@ struct EditorWidget : ModuleWidget {
 			}));
 		menu->addChild(createIndexPtrSubmenuItem("Panel theme", THEME_NAMES, &m->panelTheme));
 		menu->addChild(createMenuLabel("Shift+Enter also runs; Tab indents"));
+		menu->addChild(createMenuLabel("Wheel, scrollbar, arrows and Page Up/Down scroll"));
 	}
 };
 
@@ -295,6 +539,25 @@ void CodeField::onSelectKey(const SelectKeyEvent& e) {
 		if ((e.key == GLFW_KEY_ENTER || e.key == GLFW_KEY_KP_ENTER) && (mods == RACK_MOD_CTRL || mods == GLFW_MOD_SHIFT || mods == (RACK_MOD_CTRL | GLFW_MOD_SHIFT))) {
 			if (e.action == GLFW_PRESS && ew)
 				ew->run();
+			e.consume(this);
+			return;
+		}
+		bool shift = mods == GLFW_MOD_SHIFT;
+		if ((e.key == GLFW_KEY_UP || e.key == GLFW_KEY_DOWN) && (mods == 0 || shift)) {
+			moveRows(e.key == GLFW_KEY_UP ? -1 : 1, shift);
+			e.consume(this);
+			return;
+		}
+		if ((e.key == GLFW_KEY_PAGE_UP || e.key == GLFW_KEY_PAGE_DOWN) && (mods == 0 || shift)) {
+			int page = std::max(1, (int) (viewH() / lineH) - 1);
+			moveRows(e.key == GLFW_KEY_PAGE_UP ? -page : page, shift);
+			e.consume(this);
+			return;
+		}
+		if ((e.key == GLFW_KEY_HOME || e.key == GLFW_KEY_END) && (mods & RACK_MOD_CTRL)) {
+			cursor = e.key == GLFW_KEY_HOME ? 0 : (int) text.size();
+			if (!(mods & GLFW_MOD_SHIFT))
+				selection = cursor;
 			e.consume(this);
 			return;
 		}

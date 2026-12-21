@@ -63,6 +63,13 @@ struct Bridge {
 	std::string getCode();
 	/** Increments whenever a page sends new code (so the module can mark the patch changed). */
 	uint32_t codeEditSerial();
+	/** Code edited inside Rack (the Editor expander): pushed and run like setCode,
+	and counted as an edit, the same as Ctrl+Shift+Enter in the browser. */
+	void submitCode(const std::string& code);
+	/** Changes whenever the code changes, from Rack or from a page. */
+	uint32_t codeChangeSerial();
+	/** The page's last status line ("ran all" or an error). */
+	bool getLog(std::string& msg, bool& isError, uint32_t& serial);
 
 	/** Copies the newest preview frame if it is newer than `serial`. */
 	bool copyFrame(Frame& dst, uint32_t serial);
@@ -84,6 +91,11 @@ private:
 	uint32_t codePushSerial = 0;   // bumped by setCode()
 	uint32_t codePushedSerial = 0; // what the server thread has sent
 	std::atomic<uint32_t> codeEdits{0};
+
+	std::mutex logMutex;
+	std::string logMsg;
+	bool logErr = false;
+	uint32_t logSerial = 0;
 
 	std::mutex frameMutex;
 	Frame frame;

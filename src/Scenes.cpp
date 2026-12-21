@@ -190,10 +190,17 @@ struct Scenes : Module {
 
 	// ---- UI thread
 
+	/** Hydra beside this module, or one module further along (past the Editor). */
 	Hydra* findHydra() {
-		for (Module* m : {leftExpander.module, rightExpander.module}) {
-			if (m && m->model == modelHydra)
-				return static_cast<Hydra*>(m);
+		Module* left = leftExpander.module;
+		Module* right = rightExpander.module;
+		for (int step = 0; step < 2; step++) {
+			if (left && left->model == modelHydra)
+				return static_cast<Hydra*>(left);
+			if (right && right->model == modelHydra)
+				return static_cast<Hydra*>(right);
+			left = left ? left->leftExpander.module : nullptr;
+			right = right ? right->rightExpander.module : nullptr;
 		}
 		return nullptr;
 	}

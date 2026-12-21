@@ -142,6 +142,19 @@ Each of these can be taken back with Edit > Undo. To make a variation, copy a pa
 
 The pads can be mapped to MIDI with Rack's MIDI-MAP module. The right-click menu clears the active scene, clears all scenes, restores the example scenes, or sets the panel theme.
 
+## Editor expander
+
+**Hydra Editor** shows the running Hydra patch as text inside Rack, so you can edit it without going to the browser.
+
+![Editor expander](screenshots/editor-mockup.png)
+
+1. Place **Hydra Editor** beside Hydra, or beside Scenes when Scenes is next to Hydra. Any order works as long as the Editor and Scenes each sit within one module of Hydra.
+2. The patch that's running appears in the editor: the default patch, a pad you press, a browser edit or a random patch.
+3. Edit it and press **Ctrl+Enter** (or Shift+Enter, or **RUN**). It runs in the browser and is saved in the Rack patch and into the active Scenes pad, the same as Ctrl+Shift+Enter in the browser.
+4. The line under the text shows the browser's status, with errors in red. **REVERT** throws away your edit and shows the running patch again.
+
+Tab indents by two spaces, and the mouse wheel scrolls long patches. The right-click menu sets the width (16 to 48 HP) and the panel theme. The browser page still has to be open, since that's where Hydra renders.
+
 ## Example patches
 
 The `examples` folder has the 16 example scenes, plus three shorter patches to paste into the editor:

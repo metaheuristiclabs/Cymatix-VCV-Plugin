@@ -32,6 +32,16 @@
         "Expander",
         "Controller"
       ]
+    },
+    {
+      "slug": "HydraEditor",
+      "name": "Hydra Editor",
+      "description": "Expander for Hydra: edit and run the Hydra patch as text inside Rack, with the browser's errors shown on the panel",
+      "tags": [
+        "Visual",
+        "Expander",
+        "Utility"
+      ]
     }
   ]
 }

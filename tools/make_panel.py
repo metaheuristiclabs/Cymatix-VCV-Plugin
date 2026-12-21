@@ -73,6 +73,14 @@ def build(theme):
         f'<g id="BrandLogo" transform="translate({sx0:.3f} {y0:.3f}) scale({s:.6f}) translate({-vx:.3f} {-vy:.3f})">{inner}</g>',
         "</svg>",
     ]
+    # the logo alone, at panel size, for the Editor expander whose face is drawn in code
+    lw, lh = vw * s, LOGO_H
+    logo_only = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{lw:.3f}mm" height="{lh:.3f}mm" viewBox="0 0 {lw:.3f} {lh:.3f}">',
+        f'<g transform="scale({s:.6f}) translate({-vx:.3f} {-vy:.3f})">{inner}</g>',
+        "</svg>",
+    ]
+    (out.parent / ("Editor-logo" + SUFFIX + ".svg")).write_text("\n".join(logo_only) + "\n")
     sout = out.parent / ("Scenes" + SUFFIX + ".svg")
     sout.write_text("\n".join(scenes) + "\n")
     print("wrote", sout)

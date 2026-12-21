@@ -412,6 +412,8 @@ outBi(2, () => Math.sin(time * 2))
   function log (msg, isError) {
     logEl.textContent = msg
     logEl.classList.toggle('error', !!isError)
+    // the Editor expander in Rack shows this line too
+    if (rack.primary) send({ t: 'log', msg: String(msg).slice(0, 300), err: !!isError })
   }
 
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor

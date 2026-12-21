@@ -276,6 +276,28 @@ uint32_t Bridge::codeEditSerial() {
 	return codeEdits.load();
 }
 
+void Bridge::submitCode(const std::string& newCode) {
+	{
+		std::lock_guard<std::mutex> lock(codeMutex);
+		code = newCode;
+		codePushSerial++;
+	}
+	codeEdits++;
+}
+
+uint32_t Bridge::codeChangeSerial() {
+	std::lock_guard<std::mutex> lock(codeMutex);
+	return codePushSerial + codeEdits.load();
+}
+
+bool Bridge::getLog(std::string& msg, bool& isError, uint32_t& serial) {
+	std::lock_guard<std::mutex> lock(logMutex);
+	msg = logMsg;
+	isError = logErr;
+	serial = logSerial;
+	return logSerial > 0;
+}
+
 bool Bridge::copyFrame(Frame& dst, uint32_t serial) {
 	std::lock_guard<std::mutex> lock(frameMutex);
 	if (frame.serial == serial || frame.w <= 0)
@@ -757,6 +779,15 @@ void Bridge::handleWsMessage(Conn* c, int opcode, const std::string& msg) {
 		json_t* fps = json_object_get(j, "fps");
 		if (json_is_number(fps))
 			pageFps = (float) json_number_value(fps);
+	}
+	else if (t && strcmp(t, "log") == 0 && primary) {
+		json_t* s = json_object_get(j, "msg");
+		if (json_is_string(s)) {
+			std::lock_guard<std::mutex> lock(logMutex);
+			logMsg.assign(json_string_value(s), std::min<size_t>(json_string_length(s), 300));
+			logErr = json_is_true(json_object_get(j, "err"));
+			logSerial++;
+		}
 	}
 	else if (t && strcmp(t, "code") == 0) {
 		json_t* s = json_object_get(j, "code");

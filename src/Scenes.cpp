@@ -356,10 +356,10 @@ struct ScenesPanel : Widget {
 		text(vg, bold, TYPE_TITLE, P.ink, NVG_ALIGN_LEFT, HP, TITLE_BASELINE, "SCENES");
 		const char* inLabels[3] = {"NEXT", "RST", "SEL"};
 		for (int i = 0; i < 3; i++)
-			text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, IN_X[i], IN_Y + GAP_JACK, inLabels[i]);
-		text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, OUT_X[0], SC_OUT_Y + GAP_JACK, "CHG");
-		text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, OUT_X[1], SC_OUT_Y + GAP_JACK, "SCN");
-		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_RIGHT, SCENES_W - HP, TITLE_BASELINE, "beside Hydra");
+			text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, IN_X[i], IN_Y + GAP_JACK, inLabels[i]);
+		text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, OUT_X[0], SC_OUT_Y + GAP_JACK, "CHG");
+		text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, OUT_X[1], SC_OUT_Y + GAP_JACK, "SCN");
+		text(vg, reg, TYPE_NOTE, P.inkSoft, NVG_ALIGN_RIGHT, SCENES_W - HP, TITLE_BASELINE, "beside Hydra");
 	}
 };
 

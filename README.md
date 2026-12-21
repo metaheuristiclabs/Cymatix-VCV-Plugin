@@ -32,6 +32,8 @@ Put the browser window on a second screen or projector and press **Ctrl+Shift+F*
 
 **Preview in the screen:** **Fit**, the default, shows the whole picture with dark bars where the shapes differ. **Fill** covers the whole screen and crops the edges that don't fit. **Stretch** covers the screen and squashes the picture to its shape. With Auto, Fill asks for enough pixels to stay sharp after the crop. Larger previews cost more CPU in the browser and in Rack, so above 384 px they update 20 times a second, and above 768 px 15 times a second.
 
+**Panel theme:** **Dark**, the default, **Light**, or **Follow Rack's panel setting**, which uses Rack's own "Use dark panels if available" choice. Hydra Scenes has the same choice in its right-click menu. The theme is saved in the patch, and the preview screens stay dark in both.
+
 ## Using voltages in Hydra
 
 Each input call returns a function, so it goes straight into any Hydra argument and is read on every frame.
@@ -127,7 +129,7 @@ In the datamosh scenes, CV 1 sets how hard it moshes and a gate on CV 2 resets i
 | **CHG** | A short trigger each time the scene changes |
 | **SCN** | The active scene as a voltage, 0.625 V per pad (pad 1 is 0 V) |
 
-The pads can be mapped to MIDI with Rack's MIDI-MAP module. The right-click menu clears the active scene, clears all scenes, or restores the example scenes.
+The pads can be mapped to MIDI with Rack's MIDI-MAP module. The right-click menu clears the active scene, clears all scenes, restores the example scenes, or sets the panel theme.
 
 ## Example patches
 

@@ -7,18 +7,32 @@ struct HydraPanel : Widget {
 	Hydra* module = nullptr;
 	widget::SvgWidget* art = nullptr;
 
+	int shownLight = -1;
+
 	HydraPanel() {
 		art = new widget::SvgWidget;
 		art->setSvg(Svg::load(asset::plugin(pluginInstance, "res/Hydra.svg")));
 		addChild(art);
 	}
 
+	bool light() { return themeIsLight(module ? module->panelTheme : THEME_DARK); }
+
+	void step() override {
+		int l = light();
+		if (l != shownLight) {
+			shownLight = l;
+			art->setSvg(Svg::load(asset::plugin(pluginInstance, palette(l).hydraSvg)));
+		}
+		Widget::step();
+	}
+
 	void draw(const DrawArgs& args) override {
 		NVGcontext* vg = args.vg;
+		const Palette& P = palette(light());
 		// extension background behind the screen
 		nvgBeginPath(vg);
 		nvgRect(vg, 0, 0, box.size.x, box.size.y);
-		nvgFillColor(vg, FACE);
+		nvgFillColor(vg, P.face);
 		nvgFill(vg);
 
 		Widget::draw(args);  // SVG art for the control section
@@ -26,7 +40,7 @@ struct HydraPanel : Widget {
 		// a hairline edge so neighbouring dark modules stay apart
 		nvgBeginPath(vg);
 		nvgRect(vg, 0.5f, 0.5f, box.size.x - 1.f, box.size.y - 1.f);
-		nvgStrokeColor(vg, FACE_EDGE);
+		nvgStrokeColor(vg, P.faceEdge);
 		nvgStrokeWidth(vg, 1.f);
 		nvgStroke(vg);
 
@@ -34,23 +48,23 @@ struct HydraPanel : Widget {
 		auto semi = font("Figtree-SemiBold.ttf");
 		auto reg = font("Figtree-Regular.ttf");
 
-		text(vg, bold, TYPE_TITLE, INK, NVG_ALIGN_LEFT, HP, TITLE_BASELINE, "HYDRA");
+		text(vg, bold, TYPE_TITLE, P.ink, NVG_ALIGN_LEFT, HP, TITLE_BASELINE, "HYDRA");
 
 		for (int i = 0; i < 4; i++)
-			text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, COLS[i], KNOB_Y + GAP_ROGAN, string::f("K%d", i + 1));
+			text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, COLS[i], KNOB_Y + GAP_ROGAN, string::f("K%d", i + 1));
 		for (int r = 0; r < 2; r++)
 			for (int i = 0; i < 4; i++)
-				text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, COLS[i], CV_Y[r] + GAP_JACK, string::f("CV %d", r * 4 + i + 1));
-		text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, COLS[0], SYNC_Y + GAP_JACK, "CLK");
-		text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, COLS[1], SYNC_Y + GAP_JACK, "RST");
+				text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, COLS[i], CV_Y[r] + GAP_JACK, string::f("CV %d", r * 4 + i + 1));
+		text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, COLS[0], SYNC_Y + GAP_JACK, "CLK");
+		text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, COLS[1], SYNC_Y + GAP_JACK, "RST");
 		for (int i = 0; i < 4; i++)
-			text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, COLS[i], OUT_Y + GAP_JACK, string::f("OUT %d", i + 1));
+			text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, COLS[i], OUT_Y + GAP_JACK, string::f("OUT %d", i + 1));
 
 		// address of the visualizer page, under the OPEN button
 		std::string addr = module ? string::f("127.0.0.1:%d", module->bridge.port.load() ? module->bridge.port.load() : module->preferredPort)
 		                          : string::f("127.0.0.1:%d", DEFAULT_PORT);
-		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_CENTER, OPEN_X, SYNC_Y + GAP_JACK, addr);
-		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_RIGHT, CONTROL_W - HP, TITLE_BASELINE, "powered by hydra-synth");
+		text(vg, reg, TYPE_NOTE, P.inkSoft, NVG_ALIGN_CENTER, OPEN_X, SYNC_Y + GAP_JACK, addr);
+		text(vg, reg, TYPE_NOTE, P.inkSoft, NVG_ALIGN_RIGHT, CONTROL_W - HP, TITLE_BASELINE, "powered by hydra-synth");
 	}
 };
 
@@ -61,13 +75,14 @@ struct OutMeters : TransparentWidget {
 		if (layer != 1)
 			return;
 		NVGcontext* vg = args.vg;
+		const Palette& P = palette(themeIsLight(module ? module->panelTheme : THEME_DARK));
 		for (int i = 0; i < hb::NUM_OUT; i++) {
 			float cx = mm2px(COLS[i]);
 			float w = mm2px(9.f), h = mm2px(1.0f);
 			float y = mm2px(OUT_Y + GAP_JACK + 3.6f);
 			nvgBeginPath(vg);
 			nvgRoundedRect(vg, cx - w / 2, y, w, h, h / 2);
-			nvgFillColor(vg, nvgRGB(0x26, 0x26, 0x2A));
+			nvgFillColor(vg, P.meterBg);
 			nvgFill(vg);
 			if (!module)
 				continue;
@@ -103,17 +118,18 @@ struct OpenButton : OpaqueWidget {
 	void draw(const DrawArgs& args) override {
 		NVGcontext* vg = args.vg;
 		nvgBeginPath(vg);
+		const Palette& P = palette(themeIsLight(module ? module->panelTheme : THEME_DARK));
 		nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, mm2px(1.35f));
-		nvgFillColor(vg, hovered ? nvgRGB(0x1C, 0x1C, 0x20) : PLATE_C());
+		nvgFillColor(vg, hovered ? P.plateHover : P.plate);
 		nvgFill(vg);
-		nvgStrokeColor(vg, hovered ? ACCENT : RULE);
+		nvgStrokeColor(vg, hovered ? ACCENT : P.rule);
 		nvgStrokeWidth(vg, mm2px(0.169f));
 		nvgStroke(vg);
 		auto semi = font("Figtree-SemiBold.ttf");
 		if (semi) {
 			nvgFontFaceId(vg, semi->handle);
 			nvgFontSize(vg, mm2px(TYPE_LABEL * NVG_EM));
-			nvgFillColor(vg, INK);
+			nvgFillColor(vg, P.ink);
 			nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
 			nvgText(vg, box.size.x / 2 + mm2px(1.2f), box.size.y / 2, "OPEN", nullptr);
 		}
@@ -329,7 +345,7 @@ struct ResizeHandle : OpaqueWidget {
 			nvgMoveTo(args.vg, x + 0.5f, box.size.y / 2 - 14.f);
 			nvgLineTo(args.vg, x + 0.5f, box.size.y / 2 + 14.f);
 			nvgStrokeWidth(args.vg, 1.f);
-			nvgStrokeColor(args.vg, RULE);
+			nvgStrokeColor(args.vg, palette(themeIsLight(module ? module->panelTheme : THEME_DARK)).rule);
 			nvgStroke(args.vg);
 		}
 	}
@@ -456,6 +472,7 @@ struct HydraWidget : ModuleWidget {
 					m->bridge.previewWidth = widths[i];
 			}));
 		menu->addChild(createIndexPtrSubmenuItem("Preview in the screen", {"Fit (whole picture)", "Fill (crop the edges)", "Stretch"}, &m->previewScale));
+		menu->addChild(createIndexPtrSubmenuItem("Panel theme", THEME_NAMES, &m->panelTheme));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Voltages"));
 		menu->addChild(createBoolPtrMenuItem("Smooth outputs", "", &m->smoothOutputs));

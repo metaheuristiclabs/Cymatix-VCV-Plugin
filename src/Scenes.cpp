@@ -94,6 +94,7 @@ struct Scenes : Module {
 	dsp::PulseGenerator changePulse;
 	int lastSelect = -1;
 	int lastActiveSeen = -1;
+	int panelTheme = THEME_DARK;
 	std::atomic<uint32_t> storedMask{0};  // which pads hold code, for the audio thread
 
 	Scenes() {
@@ -239,6 +240,7 @@ struct Scenes : Module {
 			json_array_append_new(arr, json_stringn(scenes[i].data(), scenes[i].size()));
 		json_object_set_new(rootJ, "scenes", arr);
 		json_object_set_new(rootJ, "active", json_integer(active.load()));
+		json_object_set_new(rootJ, "theme", json_integer(panelTheme));
 		return rootJ;
 	}
 
@@ -252,6 +254,8 @@ struct Scenes : Module {
 		}
 		if (json_t* a = json_object_get(rootJ, "active"))
 			active = clamp((int) json_integer_value(a), -1, NUM_SCENES - 1);
+		if (json_t* t = json_object_get(rootJ, "theme"))
+			panelTheme = clamp((int) json_integer_value(t), 0, 2);
 		lastActiveSeen = active.load();  // loading a patch is not a scene change
 		updateMask();
 	}
@@ -273,10 +277,11 @@ struct ScenePad : app::Switch {
 		bool stored = sm ? !sm->scenes[index].empty() : index < 3;
 		float r = mm2px(1.2f);
 		nvgBeginPath(vg);
+		const Palette& P = palette(themeIsLight(sm ? sm->panelTheme : THEME_DARK));
 		nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, r);
-		nvgFillColor(vg, PLATE_C());
+		nvgFillColor(vg, P.plate);
 		nvgFill(vg);
-		nvgStrokeColor(vg, stored ? nvgRGB(0x6A, 0x6A, 0x74) : RULE);
+		nvgStrokeColor(vg, stored ? P.padStored : P.rule);
 		nvgStrokeWidth(vg, mm2px(stored ? 0.3f : 0.169f));
 		nvgStroke(vg);
 	}
@@ -304,7 +309,8 @@ struct ScenePad : app::Switch {
 				nvgFontFaceId(vg, semi->handle);
 				nvgFontSize(vg, mm2px(TYPE_NOTE * NVG_EM));
 				nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
-				nvgFillColor(vg, isActive ? nvgRGB(0x0B, 0x0B, 0x0D) : stored ? INK : nvgRGB(0x5A, 0x5A, 0x62));
+				const Palette& P = palette(themeIsLight(sm ? sm->panelTheme : THEME_DARK));
+				nvgFillColor(vg, isActive ? nvgRGB(0x0B, 0x0B, 0x0D) : stored ? P.ink : P.padEmptyInk);
 				nvgText(vg, box.size.x / 2, box.size.y / 2 + mm2px(0.1f), std::to_string(index + 1).c_str(), nullptr);
 			}
 		}
@@ -316,6 +322,8 @@ struct ScenesPanel : Widget {
 	Scenes* module = nullptr;
 	widget::SvgWidget* art;
 
+	int shownLight = -1;
+
 	ScenesPanel() {
 		art = new widget::SvgWidget;
 		art->setSvg(Svg::load(asset::plugin(pluginInstance, "res/Scenes.svg")));
@@ -323,17 +331,29 @@ struct ScenesPanel : Widget {
 		box.size = art->box.size;
 	}
 
+	bool light() { return themeIsLight(module ? module->panelTheme : THEME_DARK); }
+
+	void step() override {
+		int l = light();
+		if (l != shownLight) {
+			shownLight = l;
+			art->setSvg(Svg::load(asset::plugin(pluginInstance, palette(l).scenesSvg)));
+		}
+		Widget::step();
+	}
+
 	void draw(const DrawArgs& args) override {
 		Widget::draw(args);
 		NVGcontext* vg = args.vg;
+		const Palette& P = palette(light());
 		nvgBeginPath(vg);
 		nvgRect(vg, 0.5f, 0.5f, box.size.x - 1.f, box.size.y - 1.f);
-		nvgStrokeColor(vg, FACE_EDGE);
+		nvgStrokeColor(vg, P.faceEdge);
 		nvgStrokeWidth(vg, 1.f);
 		nvgStroke(vg);
 		auto bold = font("Figtree-ExtraBold.ttf");
 		auto reg = font("Figtree-Regular.ttf");
-		text(vg, bold, TYPE_TITLE, INK, NVG_ALIGN_LEFT, HP, TITLE_BASELINE, "SCENES");
+		text(vg, bold, TYPE_TITLE, P.ink, NVG_ALIGN_LEFT, HP, TITLE_BASELINE, "SCENES");
 		const char* inLabels[3] = {"NEXT", "RST", "SEL"};
 		for (int i = 0; i < 3; i++)
 			text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, IN_X[i], IN_Y + GAP_JACK, inLabels[i]);
@@ -455,6 +475,7 @@ struct ScenesWidget : ModuleWidget {
 			m->updateMask();
 		}));
 		menu->addChild(createMenuItem("Restore the example scenes", "", [=]() { m->seed(); }));
+		menu->addChild(createIndexPtrSubmenuItem("Panel theme", THEME_NAMES, &m->panelTheme));
 		menu->addChild(createMenuLabel("Press an empty pad to copy the running patch into it"));
 	}
 };

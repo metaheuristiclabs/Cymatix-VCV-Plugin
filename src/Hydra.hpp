@@ -53,6 +53,33 @@ enum PreviewScale { PREVIEW_FIT, PREVIEW_FILL, PREVIEW_STRETCH };
 
 inline NVGcolor PLATE_C() { return nvgRGB(0x12, 0x12, 0x14); }
 
+// Panel themes. Dark is the original look; Light swaps the face, plates and
+// type; "Follow Rack" uses Rack's own "Use dark panels" setting.
+// The preview screens stay dark in both, the way a display would.
+enum PanelTheme { THEME_DARK, THEME_LIGHT, THEME_RACK };
+struct Palette {
+	NVGcolor face, faceEdge, ink, inkSoft, rule, plate, plateHover, meterBg, padStored, padEmptyInk;
+	const char* hydraSvg;
+	const char* scenesSvg;
+};
+inline const Palette& palette(bool light) {
+	static const Palette dark = {
+		FACE, FACE_EDGE, INK, INK_SOFT, RULE,
+		nvgRGB(0x12, 0x12, 0x14), nvgRGB(0x1C, 0x1C, 0x20), nvgRGB(0x26, 0x26, 0x2A),
+		nvgRGB(0x6A, 0x6A, 0x74), nvgRGB(0x5A, 0x5A, 0x62),
+		"res/Hydra.svg", "res/Scenes.svg"};
+	static const Palette lite = {
+		nvgRGB(0xDE, 0xDE, 0xE1), nvgRGB(0xB4, 0xB4, 0xBA), nvgRGB(0x1C, 0x1C, 0x1F), nvgRGB(0x62, 0x62, 0x6A), nvgRGB(0xA0, 0xA0, 0xA8),
+		nvgRGB(0xC9, 0xC9, 0xCE), nvgRGB(0xBD, 0xBD, 0xC3), nvgRGB(0xAA, 0xAA, 0xB1),
+		nvgRGB(0x70, 0x70, 0x7A), nvgRGB(0x8A, 0x8A, 0x92),
+		"res/Hydra-light.svg", "res/Scenes-light.svg"};
+	return light ? lite : dark;
+}
+inline bool themeIsLight(int theme) {
+	return theme == THEME_LIGHT || (theme == THEME_RACK && !settings::preferDarkPanels);
+}
+const std::vector<std::string> THEME_NAMES = {"Dark", "Light", "Follow Rack's panel setting"};
+
 } // namespace
 
 // ------------------------------------------------------------------ module
@@ -83,6 +110,7 @@ struct Hydra : Module {
 	bool smoothOutputs = true;
 	int ppqn = 1;
 	int previewScale = PREVIEW_FIT;
+	int panelTheme = THEME_DARK;
 	int previewWidth = -1;  // -1 = Auto: match the screen's real pixel width
 
 	dsp::SchmittTrigger clkTrig, rstTrig;
@@ -194,6 +222,7 @@ struct Hydra : Module {
 		json_object_set_new(rootJ, "ppqn", json_integer(ppqn));
 		json_object_set_new(rootJ, "preview", json_integer(previewWidth));
 		json_object_set_new(rootJ, "previewScale", json_integer(previewScale));
+		json_object_set_new(rootJ, "theme", json_integer(panelTheme));
 		std::string code = bridge.getCode();
 		json_object_set_new(rootJ, "code", json_stringn(code.data(), code.size()));
 		return rootJ;
@@ -210,6 +239,8 @@ struct Hydra : Module {
 			ppqn = clamp((int) json_integer_value(j), 1, 96);
 		if (json_t* j = json_object_get(rootJ, "previewScale"))
 			previewScale = clamp((int) json_integer_value(j), 0, 2);
+		if (json_t* j = json_object_get(rootJ, "theme"))
+			panelTheme = clamp((int) json_integer_value(j), 0, 2);
 		// "preview" replaced "previewWidth" when Auto came in; older patches get Auto.
 		if (json_t* j = json_object_get(rootJ, "preview")) {
 			previewWidth = clamp((int) json_integer_value(j), -1, hb::MAX_PREVIEW);

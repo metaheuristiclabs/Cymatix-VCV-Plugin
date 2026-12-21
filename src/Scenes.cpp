@@ -339,7 +339,7 @@ struct ScenesPanel : Widget {
 			text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, IN_X[i], IN_Y + GAP_JACK, inLabels[i]);
 		text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, OUT_X[0], SC_OUT_Y + GAP_JACK, "CHG");
 		text(vg, reg, TYPE_LABEL, INK, NVG_ALIGN_CENTER, OUT_X[1], SC_OUT_Y + GAP_JACK, "SCN");
-		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_CENTER, SCENES_W / 2.f, 124.6f, "beside Hydra");
+		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_RIGHT, SCENES_W - HP, TITLE_BASELINE, "beside Hydra");
 	}
 };
 

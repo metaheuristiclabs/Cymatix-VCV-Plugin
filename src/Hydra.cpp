@@ -50,7 +50,7 @@ struct HydraPanel : Widget {
 		std::string addr = module ? string::f("127.0.0.1:%d", module->bridge.port.load() ? module->bridge.port.load() : module->preferredPort)
 		                          : string::f("127.0.0.1:%d", DEFAULT_PORT);
 		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_CENTER, OPEN_X, SYNC_Y + GAP_JACK, addr);
-		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_CENTER, CONTROL_W / 2.f, 124.6f, "powered by hydra-synth");
+		text(vg, reg, TYPE_NOTE, INK_SOFT, NVG_ALIGN_RIGHT, CONTROL_W - HP, TITLE_BASELINE, "powered by hydra-synth");
 	}
 };
 

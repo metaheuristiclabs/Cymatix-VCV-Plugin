@@ -83,7 +83,7 @@ for i, x in enumerate(COLS):
     e.append(f'<rect x="{x-4.5}" y="{y}" width="9" height="1" rx="0.5" fill="#26262A"/>')
     v = levels[i]
     e.append(f'<rect x="{x if v >= 0 else x + 4.5*v:.3f}" y="{y}" width="{abs(4.5*v):.3f}" height="1" fill="{ACCENT}"/>')
-e.append(text(CONTROL_W / 2, 124.6, "powered by hydra-synth", 2.0, SOFT))
+e.append(text(CONTROL_W - HP, 8.55, "powered by hydra-synth", 2.0, SOFT, "end"))
 e.append("</svg>")
 pathlib.Path(out).write_text("\n".join(e))
 print("wrote", out)

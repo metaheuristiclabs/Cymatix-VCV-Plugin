@@ -35,15 +35,15 @@ parts = [
     rect(2.54, PLATE_Y0, W - 2 * 2.54, PLATE_Y1 - PLATE_Y0, PLATE, 1.35),
 ]
 
-# Metaheuristic Labs logo, top right, beside the title. res/mhlabs-logo.svg is
+# Metaheuristic Labs logo, centered at the foot below the output plate. res/mhlabs-logo.svg is
 # the Affinity export with its text turned into outlines (tools/logo_text_to_paths.py)
 # and cropped to the logo.
-LOGO_H, LOGO_RIGHT, LOGO_BOTTOM = 4.6, W - HP, 8.9
+LOGO_H, LOGO_CY = 4.6, (PLATE_Y1 + H) / 2
 logo = (pathlib.Path(__file__).resolve().parent.parent / "res" / "mhlabs-logo.svg").read_text(encoding="utf-8")
 vx, vy, vw, vh = (float(v) for v in re.search(r'viewBox="([^"]+)"', logo).group(1).split())
 inner = logo[logo.index("<g"):logo.rindex("</svg>")]
 s = LOGO_H / vh
-x0, y0 = LOGO_RIGHT - vw * s, LOGO_BOTTOM - LOGO_H
+x0, y0 = (W - vw * s) / 2, LOGO_CY - LOGO_H / 2
 parts.append(f'<g id="BrandLogo" transform="translate({x0:.3f} {y0:.3f}) scale({s:.6f}) translate({-vx:.3f} {-vy:.3f})">{inner}</g>')
 parts.append("</svg>")
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "res/Hydra.svg")
@@ -52,7 +52,7 @@ print("wrote", out)
 
 # Scenes expander, 10 HP: pads and name screen are drawn by the module.
 SW = 10 * HP
-sx0 = SW - HP - vw * s
+sx0 = (SW - vw * s) / 2
 scenes = [
     f'<svg xmlns="http://www.w3.org/2000/svg" width="{SW:.2f}mm" height="{H}mm" viewBox="0 0 {SW:.2f} {H}">',
     rect(0, 0, SW, H, FACE),

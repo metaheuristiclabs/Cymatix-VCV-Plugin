@@ -90,9 +90,32 @@ The top bar has **CV help** (this function list), **Mic** (turns on Hydra's micr
 
 All of Hydra works here. See the [Hydra documentation](https://hydra.ojack.xyz/docs/) for its sources, effects and examples.
 
+## Scenes expander
+
+**Hydra Scenes** is a 10 HP expander that keeps up to 16 Hydra patches on a 4 by 4 grid of pads, so you can switch between them live.
+
+![Scenes expander](screenshots/scenes-mockup.png)
+
+1. Place **Hydra Scenes** directly beside a Hydra module, on either side. The dot in its screen lights when it's linked.
+2. Press a pad to load that scene into Hydra. The active pad lights, and the screen shows the scene's name, taken from the first comment line of its code.
+3. Edit the code in the browser and press **Ctrl+Shift+Enter**. The change is saved into the active scene.
+4. Press an empty pad to copy the patch that's running into it, then edit it into a variation.
+
+Pads 1 to 3 start with three example scenes: Attractor Lattice, Elliptic Feedback and Four Curves. All scenes are saved in the Rack patch.
+
+| Jack | What it does |
+|---|---|
+| **NEXT** | A trigger steps to the next scene that holds a patch |
+| **RST** | A trigger goes back to the first scene that holds a patch |
+| **SEL** | Selects a scene by voltage: 0 to 10 V across the 16 pads, 0.625 V per pad. It acts when the voltage moves to another pad, and skips empty pads |
+| **CHG** | A short trigger each time the scene changes |
+| **SCN** | The active scene as a voltage, 0.625 V per pad (pad 1 is 0 V) |
+
+The pads can be mapped to MIDI with Rack's MIDI-MAP module. The right-click menu clears the active scene, clears all scenes, or restores the example scenes.
+
 ## Example patches
 
-The `examples` folder has three patches to paste into the editor:
+The `examples` folder has the three example scenes, plus three shorter patches to paste into the editor:
 
 - **clock-sync.js:** shapes change on each beat and turn once per bar, with a gate per beat and a bar ramp sent back to Rack
 - **picture-to-cv.js:** four points of the picture become four voltages, so the image plays your patch

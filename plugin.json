@@ -22,6 +22,16 @@
         "External",
         "Controller"
       ]
+    },
+    {
+      "slug": "HydraScenes",
+      "name": "Hydra Scenes",
+      "description": "Expander for Hydra: a 4 by 4 grid of saved Hydra patches, switched by pads, triggers or CV",
+      "tags": [
+        "Visual",
+        "Expander",
+        "Controller"
+      ]
     }
   ]
 }

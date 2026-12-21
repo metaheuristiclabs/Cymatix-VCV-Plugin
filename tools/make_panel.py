@@ -49,3 +49,21 @@ parts.append("</svg>")
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "res/Hydra.svg")
 out.write_text("\n".join(parts) + "\n")
 print("wrote", out)
+
+# Scenes expander, 10 HP: pads and name screen are drawn by the module.
+SW = 10 * HP
+sx0 = SW - HP - vw * s
+scenes = [
+    f'<svg xmlns="http://www.w3.org/2000/svg" width="{SW:.2f}mm" height="{H}mm" viewBox="0 0 {SW:.2f} {H}">',
+    rect(0, 0, SW, H, FACE),
+    rect(0, 0, SW, 0.6, "#2E2E32"),
+    rect(0, H - 0.6, SW, 0.6, "#252528"),
+    hline(67.0, HP, SW - HP),
+    hline(84.0, HP, SW - HP),
+    rect(2.54, PLATE_Y0, SW - 2 * 2.54, PLATE_Y1 - PLATE_Y0, PLATE, 1.35),
+    f'<g id="BrandLogo" transform="translate({sx0:.3f} {y0:.3f}) scale({s:.6f}) translate({-vx:.3f} {-vy:.3f})">{inner}</g>',
+    "</svg>",
+]
+sout = out.parent / "Scenes.svg"
+sout.write_text("\n".join(scenes) + "\n")
+print("wrote", sout)

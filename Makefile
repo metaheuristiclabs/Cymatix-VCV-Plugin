@@ -9,7 +9,7 @@ SOURCES += $(wildcard src/*.cpp)
 
 DISTRIBUTABLES += res
 DISTRIBUTABLES += $(wildcard LICENSE*)
-DISTRIBUTABLES += README.md
+DISTRIBUTABLES += README.md CHANGELOG.md
 DISTRIBUTABLES += examples
 
 include $(RACK_DIR)/arch.mk

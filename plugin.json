@@ -5,13 +5,11 @@
   "license": "GPL-3.0-or-later",
   "brand": "Metaheuristic Labs",
   "author": "Juan",
-  "authorEmail": "",
-  "authorUrl": "",
   "pluginUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin",
   "manualUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin#readme",
   "sourceUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin",
-  "donateUrl": "",
-  "changelogUrl": "",
+  "changelogUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin/blob/main/CHANGELOG.md",
+  "minRackVersion": "2.4.0",
   "modules": [
     {
       "slug": "Hydra",
@@ -19,9 +17,9 @@
       "description": "Live-coded Hydra video synth with CV in and out and a resizable preview",
       "tags": [
         "Visual",
-        "External",
-        "Controller"
-      ]
+        "External"
+      ],
+      "keywords": "hydra-synth live coding video synth visuals shader webgl glsl browser"
     },
     {
       "slug": "HydraScenes",
@@ -31,7 +29,8 @@
         "Visual",
         "Expander",
         "Controller"
-      ]
+      ],
+      "keywords": "hydra scenes presets pads patches randomize"
     },
     {
       "slug": "HydraEditor",
@@ -39,9 +38,9 @@
       "description": "Expander for Hydra: edit and run the Hydra patch as text inside Rack, with the browser's errors shown on the panel",
       "tags": [
         "Visual",
-        "Expander",
-        "Utility"
-      ]
+        "Expander"
+      ],
+      "keywords": "hydra code editor text live coding"
     }
   ]
 }

@@ -191,4 +191,4 @@ If it doesn't appear, open `log.txt` in the user folder and search for `Metaheur
 - `res/web/hydra-arithmetics.js`: from hyper-hydra by geikha, GPL-3.0, included unchanged apart from a note at the top. Source: https://github.com/geikha/hyper-hydra
 - Hydra-FCS by Yoni Maltsman and hydra-datamosh by emptyflash are not included. Their repositories carry no license, so the scenes load them from their own GitHub repositories at run time.
 - The Metaheuristic Labs logo (`res/mhlabs-logo.svg`) is Metaheuristic Labs artwork. Its "metaheuristic" word is converted to outlines in Liberation Sans (`tools/logo_text_to_paths.py`).
-- The panel style is modeled after the Signal Function Set modules by Stuart Frederich-Smith. No code or panel art from that plugin is included.
+- The panel's look is inspired by the Signal Function Set modules by Stuart Frederich-Smith. The panels are an original design: no code, panel art or layout from that plugin is included.

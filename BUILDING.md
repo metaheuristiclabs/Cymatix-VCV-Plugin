@@ -53,11 +53,11 @@ If Windows asks whether Rack can use the network: the module's server only liste
 
 ## Submitting to the VCV Library
 
-The plugin is open source (GPL-3.0-or-later), which the free VCV Library needs.
+The plugin is open source (GPL-3.0-or-later), which the free VCV Library accepts. VCV's steps are in the README of github.com/VCVRack/library.
 
-1. Make the repository public, and check `plugin.json`: `slug`, `name`, `version`, `license`, `brand`, `author`, and `sourceUrl`, `pluginUrl` and `manualUrl` pointing at the repository.
-2. Open one issue in the VCV Library repository (github.com/VCVRack/library) with the title `MetaheuristicLabs`, the plugin slug, and post the URL of this repository in it.
-3. VCV builds the plugin for Windows, macOS and Linux from your source and replies in that issue.
-4. For each update: raise the version, push, and comment in the same issue with the new version and the full commit hash from `git rev-parse HEAD`, not a branch name.
+1. Make the repository public. VCV builds from the source, so it has to be able to clone it.
+2. Open one issue at github.com/VCVRack/library/issues/new/choose. Its title is the plugin slug, `MetaheuristicLabs`. Its body gives the repository URL and the full commit hash to build (`git rev-parse HEAD`).
+3. A VCV maintainer builds the plugin for Windows, macOS and Linux, publishes it and closes the issue.
+4. For each update: raise `version` in `plugin.json`, push, tag it (`git tag v2.x.y` and `git push --tags`), and comment the new commit hash in the same issue.
 
-VCV asks plugins to follow its Plugin Ethics Guidelines: nothing that harms the user's computer or privacy. This module's server only listens on the user's own computer.
+The slug never changes after release, or saved patches stop loading the modules. VCV also asks plugins to follow its Plugin Ethics Guidelines. This module's server only listens on the user's own computer (127.0.0.1) and only accepts its own page.

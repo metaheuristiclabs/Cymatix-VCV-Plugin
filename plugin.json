@@ -5,10 +5,10 @@
   "license": "GPL-3.0-or-later",
   "brand": "Metaheuristic Labs",
   "author": "Juan",
-  "pluginUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin",
-  "manualUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin#readme",
-  "sourceUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin",
-  "changelogUrl": "https://github.com/metaheuristiclabs/Hydra-VCV-Plugin/blob/main/CHANGELOG.md",
+  "pluginUrl": "https://github.com/metaheuristiclabs/Cymatix-VCV-Plugin",
+  "manualUrl": "https://github.com/metaheuristiclabs/Cymatix-VCV-Plugin#readme",
+  "sourceUrl": "https://github.com/metaheuristiclabs/Cymatix-VCV-Plugin",
+  "changelogUrl": "https://github.com/metaheuristiclabs/Cymatix-VCV-Plugin/blob/main/CHANGELOG.md",
   "minRackVersion": "2.4.0",
   "modules": [
     {

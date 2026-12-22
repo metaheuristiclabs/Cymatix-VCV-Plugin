@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Moshed Folium
+// Metaheuristic Labs · Cymatix: Moshed Folium
 // hydra-datamosh with Hydra-FCS. The folium of Descartes is moshed, then
 // fed back through a cardioid map so the smear follows the curve.
 // K1 folium drift, K2 cardioid amount, K3 color cycle, K4 trail length

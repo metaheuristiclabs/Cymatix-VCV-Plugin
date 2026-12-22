@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Attractor Lattice
+// Metaheuristic Labs · Cymatix: Attractor Lattice
 // The knobs are second-order: each sets how fast something moves inside the
 // feedback loop (fully left holds it still).
 // K1 symmetry precession: the fold count drifts between orders and back

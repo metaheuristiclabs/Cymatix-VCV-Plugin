@@ -298,6 +298,15 @@ bool Bridge::getLog(std::string& msg, bool& isError, uint32_t& serial) {
 	return logSerial > 0;
 }
 
+void Bridge::setLog(const std::string& msg, bool isError) {
+	std::lock_guard<std::mutex> lock(logMutex);
+	if (msg == logMsg && isError == logErr)
+		return;
+	logMsg = msg;
+	logErr = isError;
+	logSerial++;
+}
+
 bool Bridge::copyFrame(Frame& dst, uint32_t serial) {
 	std::lock_guard<std::mutex> lock(frameMutex);
 	if (frame.serial == serial || frame.w <= 0)

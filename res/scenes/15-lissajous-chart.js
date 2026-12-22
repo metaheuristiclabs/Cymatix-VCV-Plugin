@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Lissajous Chart
+// Metaheuristic Labs · Cymatix: Lissajous Chart
 // Hydra-FCS. Circle level sets are fed through a Lissajous coordinate map
 // inside the loop, so the picture is redrawn along the figure each pass.
 // K1 x ratio, K2 chart amount, K3 hue walk, K4 trail length

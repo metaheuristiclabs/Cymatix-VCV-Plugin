@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hydra · VCV Rack</title>
+<title>Cymatix · VCV Rack</title>
 <style>
 @font-face { font-family: Figtree; src: url(Figtree-Regular.ttf); font-weight: 400; }
 @font-face { font-family: Figtree; src: url(Figtree-SemiBold.ttf); font-weight: 600; }
@@ -71,7 +71,7 @@ body { font-family: Figtree, system-ui, sans-serif; color: var(--ink); }
 <canvas id="hydra"></canvas>
 <div id="ui">
   <div id="bar">
-    <span class="title">HYDRA</span>
+    <span class="title">CYMATIX</span>
     <span id="dot"></span>
     <span id="status">connecting to VCV Rack…</span>
     <button id="run" title="Run all (Ctrl+Shift+Enter)">Run</button>
@@ -82,7 +82,7 @@ body { font-family: Figtree, system-ui, sans-serif; color: var(--ink); }
   </div>
   <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
   <div id="help" hidden>
-    <h2>CV INTO HYDRA</h2>
+    <h2>CV INTO THE PATCH</h2>
     <p>Each call returns a function, so it can go straight into any Hydra argument and is read every frame.</p>
     <table>
       <tr><td><code>uni(n, min, max)</code></td><td>0 to 10 V on CV n mapped to min..max (default 0..1)</td></tr>
@@ -96,7 +96,7 @@ body { font-family: Figtree, system-ui, sans-serif; color: var(--ink); }
       <tr><td><code>phase(mul)</code></td><td>position inside the beat, 0..1 (mul 0.25 = per bar of 4)</td></tr>
     </table>
     <p>Add <code>.lag(seconds)</code> to smooth one, or <code>.step(size)</code> to quantize it. Call it with <code>()</code> to get the number now: <code>() =&gt; uni(1)() * 2</code>.</p>
-    <h2>HYDRA OUT TO CV</h2>
+    <h2>THE PATCH OUT TO CV</h2>
     <table>
       <tr><td><code>outUni(n, fn, min, max)</code></td><td>min..max to 0 to 10 V on OUT n (default 0..1)</td></tr>
       <tr><td><code>outBi(n, fn, min, max)</code></td><td>min..max to -5 to +5 V on OUT n (default -1..1)</td></tr>

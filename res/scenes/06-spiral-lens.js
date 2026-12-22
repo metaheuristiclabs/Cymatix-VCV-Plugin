@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Spiral Lens
+// Metaheuristic Labs · Cymatix: Spiral Lens
 // Hydra-FCS. A logarithmic spiral is the seed; a Fermat spiral field bends
 // the feedback, so arms fold back over themselves instead of smearing.
 // K1 spiral pitch, K2 lens strength, K3 color cycle, K4 trail length

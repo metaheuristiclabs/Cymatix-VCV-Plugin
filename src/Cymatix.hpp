@@ -1,9 +1,14 @@
-// Hydra: runs a Hydra (hydra.ojack.xyz) video synth patch from VCV Rack.
+// Cymatix: plays a Hydra video synth patch (the live-coding language of
+// hydra-synth, hydra.ojack.xyz) from VCV Rack, driven by CV.
 //
-// The module serves a visualizer page on 127.0.0.1 and opens it in the
-// browser, where the real hydra-synth library renders. CV goes to the page
-// about 120 times a second; the page sends back four output voltages and a
-// small preview, which is drawn in the resizable screen on the panel.
+// Two renderers:
+// - In the module (the default): the patch runs inside Rack, with hydra-synth's
+//   shader generator on a bundled JavaScript engine and OpenGL drawing it in the
+//   panel's screen (src/native). No browser and no network server.
+// - In the browser: the module serves a page on 127.0.0.1 where the real
+//   hydra-synth library renders, for cameras, audio input and datamosh. CV goes
+//   to the page about 120 times a second; the page sends back four output
+//   voltages and a small preview for the screen.
 #pragma once
 #include "plugin.hpp"
 #include "bridge.hpp"
@@ -50,6 +55,8 @@ const float OPEN_X = 44.45f, OPEN_W = 21.0f, OPEN_H = 7.0f;
 
 const int DEFAULT_PORT = 7400;
 enum PreviewScale { PREVIEW_FIT, PREVIEW_FILL, PREVIEW_STRETCH };
+enum RenderMode { RENDER_MODULE, RENDER_BROWSER };
+const int NATIVE_WIDTHS[4] = {320, 640, 960, 1280};
 
 inline NVGcolor PLATE_C() { return nvgRGB(0x12, 0x12, 0x14); }
 
@@ -59,7 +66,7 @@ inline NVGcolor PLATE_C() { return nvgRGB(0x12, 0x12, 0x14); }
 enum PanelTheme { THEME_DARK, THEME_LIGHT, THEME_RACK };
 struct Palette {
 	NVGcolor face, faceEdge, ink, inkSoft, rule, plate, plateHover, meterBg, padStored, padEmptyInk;
-	const char* hydraSvg;
+	const char* mainSvg;
 	const char* scenesSvg;
 };
 inline const Palette& palette(bool light) {
@@ -67,12 +74,12 @@ inline const Palette& palette(bool light) {
 		FACE, FACE_EDGE, INK, INK_SOFT, RULE,
 		nvgRGB(0x12, 0x12, 0x14), nvgRGB(0x1C, 0x1C, 0x20), nvgRGB(0x26, 0x26, 0x2A),
 		nvgRGB(0x6A, 0x6A, 0x74), nvgRGB(0x5A, 0x5A, 0x62),
-		"res/Hydra.svg", "res/Scenes.svg"};
+		"res/Cymatix.svg", "res/Scenes.svg"};
 	static const Palette lite = {
 		nvgRGB(0xDE, 0xDE, 0xE1), nvgRGB(0xB4, 0xB4, 0xBA), nvgRGB(0x1C, 0x1C, 0x1F), nvgRGB(0x62, 0x62, 0x6A), nvgRGB(0xA0, 0xA0, 0xA8),
 		nvgRGB(0xC9, 0xC9, 0xCE), nvgRGB(0xBD, 0xBD, 0xC3), nvgRGB(0xAA, 0xAA, 0xB1),
 		nvgRGB(0x70, 0x70, 0x7A), nvgRGB(0x8A, 0x8A, 0x92),
-		"res/Hydra-light.svg", "res/Scenes-light.svg"};
+		"res/Cymatix-light.svg", "res/Scenes-light.svg"};
 	return light ? lite : dark;
 }
 inline bool themeIsLight(int theme) {
@@ -84,7 +91,7 @@ const std::vector<std::string> THEME_NAMES = {"Dark", "Light", "Follow Rack's pa
 
 // ------------------------------------------------------------------ module
 
-struct Hydra : Module {
+struct Cymatix : Module {
 	enum ParamId {
 		ENUMS(KNOB_PARAMS, hb::NUM_KNOB),
 		PARAMS_LEN
@@ -120,22 +127,48 @@ struct Hydra : Module {
 	float outState[hb::NUM_OUT] = {};
 	dsp::ClockDivider lightDivider;
 
-	Hydra() {
+	Cymatix() {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 		for (int i = 0; i < hb::NUM_KNOB; i++)
-			configParam(KNOB_PARAMS + i, 0.f, 1.f, 0.5f, string::f("Knob %d (knob(%d) in Hydra)", i + 1, i + 1), "%", 0.f, 100.f);
+			configParam(KNOB_PARAMS + i, 0.f, 1.f, 0.5f, string::f("Knob %d (knob(%d) in Cymatix)", i + 1, i + 1), "%", 0.f, 100.f);
 		for (int i = 0; i < hb::NUM_IN; i++)
-			configInput(CV_INPUTS + i, string::f("CV %d (cv(%d), uni(%d), bi(%d) in Hydra)", i + 1, i + 1, i + 1, i + 1));
-		configInput(CLK_INPUT, "Clock (sets Hydra bpm, beat())");
-		configInput(RST_INPUT, "Reset (Hydra time and beats to 0)");
+			configInput(CV_INPUTS + i, string::f("CV %d (cv(%d), uni(%d), bi(%d) in Cymatix)", i + 1, i + 1, i + 1, i + 1));
+		configInput(CLK_INPUT, "Clock (sets Cymatix bpm, beat())");
+		configInput(RST_INPUT, "Reset (Cymatix time and beats to 0)");
 		for (int i = 0; i < hb::NUM_OUT; i++)
-			configOutput(OUT_OUTPUTS + i, string::f("Out %d (outUni/outBi(%d, ...) in Hydra)", i + 1, i + 1));
-		configLight(LINK_LIGHT, "Visualizer connected");
+			configOutput(OUT_OUTPUTS + i, string::f("Out %d (outUni/outBi(%d, ...) in Cymatix)", i + 1, i + 1));
+		configLight(LINK_LIGHT, "Visualizer running");
 		lightDivider.setDivision(512);
 	}
 
-	~Hydra() {
+	~Cymatix() {
 		bridge.stop();
+	}
+
+	// In the module: the panel's screen widget runs the patch and sets these.
+	std::atomic<bool> nativeRunning{false};
+	std::atomic<float> nativeFps{0.f};
+	int renderMode = RENDER_MODULE;
+	int nativeRes = 1;  // index into NATIVE_WIDTHS
+	bool added = false;
+
+	bool live() {
+		return renderMode == RENDER_MODULE ? nativeRunning.load() : bridge.clients.load() > 0;
+	}
+
+	void setRenderMode(int mode) {
+		renderMode = mode;
+		if (!added)
+			return;
+		if (mode == RENDER_BROWSER && !bridge.running.load())
+			startBridge();
+		else if (mode == RENDER_MODULE)
+			bridge.stop();
+	}
+
+	void openInBrowser() {
+		setRenderMode(RENDER_BROWSER);
+		system::openBrowser(url());
 	}
 
 	void startBridge() {
@@ -143,16 +176,20 @@ struct Hydra : Module {
 		if (previewWidth >= 0)
 			bridge.previewWidth = previewWidth;
 		if (!bridge.start(preferredPort))
-			WARN("Hydra: could not open a local port from %d", preferredPort);
+			WARN("Cymatix: could not open a local port from %d", preferredPort);
 		else
-			INFO("Hydra: visualizer at http://127.0.0.1:%d/", bridge.port.load());
+			INFO("Cymatix: visualizer at http://127.0.0.1:%d/", bridge.port.load());
 	}
 
 	void onAdd(const AddEvent& e) override {
-		startBridge();
+		added = true;
+		// the browser renderer needs the local server; in the module needs none
+		if (renderMode == RENDER_BROWSER)
+			startBridge();
 	}
 
 	void onRemove(const RemoveEvent& e) override {
+		added = false;
 		bridge.stop();
 	}
 
@@ -211,7 +248,7 @@ struct Hydra : Module {
 		}
 
 		if (lightDivider.process())
-			lights[LINK_LIGHT].setBrightness(bridge.clients.load() > 0 ? 1.f : 0.f);
+			lights[LINK_LIGHT].setBrightness(live() ? 1.f : 0.f);
 	}
 
 	json_t* dataToJson() override {
@@ -223,6 +260,8 @@ struct Hydra : Module {
 		json_object_set_new(rootJ, "preview", json_integer(previewWidth));
 		json_object_set_new(rootJ, "previewScale", json_integer(previewScale));
 		json_object_set_new(rootJ, "theme", json_integer(panelTheme));
+		json_object_set_new(rootJ, "render", json_string(renderMode == RENDER_BROWSER ? "browser" : "module"));
+		json_object_set_new(rootJ, "nativeRes", json_integer(nativeRes));
 		std::string code = bridge.getCode();
 		json_object_set_new(rootJ, "code", json_stringn(code.data(), code.size()));
 		return rootJ;
@@ -241,6 +280,10 @@ struct Hydra : Module {
 			previewScale = clamp((int) json_integer_value(j), 0, 2);
 		if (json_t* j = json_object_get(rootJ, "theme"))
 			panelTheme = clamp((int) json_integer_value(j), 0, 2);
+		if (json_t* j = json_object_get(rootJ, "render"))
+			setRenderMode(std::string(json_string_value(j) ? json_string_value(j) : "") == "browser" ? RENDER_BROWSER : RENDER_MODULE);
+		if (json_t* j = json_object_get(rootJ, "nativeRes"))
+			nativeRes = clamp((int) json_integer_value(j), 0, 3);
 		// "preview" replaced "previewWidth" when Auto came in; older patches get Auto.
 		if (json_t* j = json_object_get(rootJ, "preview")) {
 			previewWidth = clamp((int) json_integer_value(j), -1, hb::MAX_PREVIEW);

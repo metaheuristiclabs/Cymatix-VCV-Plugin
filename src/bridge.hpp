@@ -1,4 +1,5 @@
-// Hydra Bridge: a tiny HTTP + WebSocket server bound to 127.0.0.1.
+// Cymatix bridge: a tiny HTTP + WebSocket server bound to 127.0.0.1,
+// used by the browser renderer.
 //
 // It serves the visualizer page (res/web) to a local browser, streams the
 // module's CV inputs to the page, and takes back output voltages, the Hydra
@@ -70,6 +71,8 @@ struct Bridge {
 	uint32_t codeChangeSerial();
 	/** The page's last status line ("ran all" or an error). */
 	bool getLog(std::string& msg, bool& isError, uint32_t& serial);
+	/** Sets the status line (the in-module renderer reports here). */
+	void setLog(const std::string& msg, bool isError);
 
 	/** Copies the newest preview frame if it is newer than `serial`. */
 	bool copyFrame(Frame& dst, uint32_t serial);

@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Elliptic Feedback
+// Metaheuristic Labs · Cymatix: Elliptic Feedback
 setFunction({
   name: 'elliptic', type: 'src',
   inputs: [

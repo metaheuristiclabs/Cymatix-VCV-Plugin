@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Moshed Rings
+// Metaheuristic Labs · Cymatix: Moshed Rings
 // hydra-datamosh with Hydra-FCS. Circle level sets are video-encoded and
 // their motion is replayed over and over; the result is bent back by rings.
 // K1 ring drift, K2 ring warp in the loop, K3 hue walk, K4 trail length

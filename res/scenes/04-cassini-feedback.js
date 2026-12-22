@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Cassini Feedback
+// Metaheuristic Labs · Cymatix: Cassini Feedback
 // Hydra-FCS. Banded sextic level sets feed a loop that Cassini ovals twist.
 // K1 drift, K2 oval twist in the loop, K3 hue walk per pass, K4 trail length
 // CV 1 sextic size, CV 2 (±5 V) oval pinch, CV 3 (±5 V) ring push, CV 4 zoom per pass

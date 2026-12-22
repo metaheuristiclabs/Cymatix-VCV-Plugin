@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SVG mock-up of the Hydra Editor expander (24 HP), from the layout in
+"""SVG mock-up of the Cymatix Editor expander (24 HP), from the layout in
 src/Editor.cpp. usage: render_editor_preview.py <plugin-dir> <out.svg> [code.js]"""
 import sys, os, pathlib, html
 plugin, out = pathlib.Path(sys.argv[1]), sys.argv[2]

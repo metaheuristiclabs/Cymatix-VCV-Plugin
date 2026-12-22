@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Level Set Algebra
+// Metaheuristic Labs · Cymatix: Level Set Algebra
 // hydra-arithmetics with Hydra-FCS. Two curves are subtracted, folded with
 // abs and fract into level sets, and the loop is taken modulo itself.
 // K1 fold count, K2 loop warp, K3 hue walk, K4 trail length

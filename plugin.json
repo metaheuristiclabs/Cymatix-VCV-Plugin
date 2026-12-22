@@ -1,7 +1,7 @@
 {
   "slug": "MetaheuristicLabs",
   "name": "Metaheuristic Labs",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "GPL-3.0-or-later",
   "brand": "Metaheuristic Labs",
   "author": "Juan",
@@ -12,35 +12,35 @@
   "minRackVersion": "2.4.0",
   "modules": [
     {
-      "slug": "Hydra",
-      "name": "Hydra",
-      "description": "Live-coded Hydra video synth with CV in and out and a resizable preview",
+      "slug": "Cymatix",
+      "name": "Cymatix",
+      "description": "Live-coded video synth that plays Hydra patches, drawn in the module, with CV in and out and a resizable screen",
       "tags": [
         "Visual",
         "External"
       ],
-      "keywords": "hydra-synth live coding video synth visuals shader webgl glsl browser"
+      "keywords": "hydra hydra-synth live coding video synth visuals shader glsl cymatics"
     },
     {
-      "slug": "HydraScenes",
-      "name": "Hydra Scenes",
-      "description": "Expander for Hydra: a 4 by 4 grid of saved Hydra patches, switched by pads, triggers or CV",
+      "slug": "CymatixScenes",
+      "name": "Cymatix Scenes",
+      "description": "Expander for Cymatix: a 4 by 4 grid of saved patches, switched by pads, triggers or CV",
       "tags": [
         "Visual",
         "Expander",
         "Controller"
       ],
-      "keywords": "hydra scenes presets pads patches randomize"
+      "keywords": "scenes presets pads patches randomize hydra"
     },
     {
-      "slug": "HydraEditor",
-      "name": "Hydra Editor",
-      "description": "Expander for Hydra: edit and run the Hydra patch as text inside Rack, with the browser's errors shown on the panel",
+      "slug": "CymatixEditor",
+      "name": "Cymatix Editor",
+      "description": "Expander for Cymatix: edit and run the patch as text inside Rack, with errors shown on the panel",
       "tags": [
         "Visual",
         "Expander"
       ],
-      "keywords": "hydra code editor text live coding"
+      "keywords": "code editor text live coding hydra"
     }
   ]
 }

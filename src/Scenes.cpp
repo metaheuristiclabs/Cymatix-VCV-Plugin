@@ -1,11 +1,11 @@
-// Scenes: an expander for Hydra. Sixteen pads, each holding one Hydra patch.
+// Scenes: an expander for Cymatix. Sixteen pads, each holding one Cymatix patch.
 //
-// Place it right next to a Hydra module, on either side. Pressing a pad loads
-// its patch into Hydra. While a scene is active, code you run in the browser
+// Place it right next to a Cymatix module, on either side. Pressing a pad loads
+// its patch into Cymatix. While a scene is active, code you run in the browser
 // (Ctrl+Shift+Enter) is saved back into that scene. Pressing an empty pad
-// copies the code Hydra is running into it, so you can branch a variation.
+// copies the code Cymatix is running into it, so you can branch a variation.
 // Everything is saved in the Rack patch.
-#include "Hydra.hpp"
+#include "Cymatix.hpp"
 #include "RandomPatch.hpp"
 
 namespace {
@@ -23,7 +23,7 @@ const float OUT_X[2] = {17.78f, 33.02f};
 const float SC_OUT_Y = 101.0f;
 const float VOLTS_PER_SCENE = 10.f / NUM_SCENES;         // 0.625 V
 
-// "// Metaheuristic Labs · Hydra: Attractor Lattice" -> "Attractor Lattice"
+// "// Metaheuristic Labs · Cymatix: Attractor Lattice" -> "Attractor Lattice"
 std::string sceneName(const std::string& code, size_t maxLen = 26) {
 	std::string line;
 	size_t start = code.find_first_not_of(" \t\r\n");
@@ -54,16 +54,16 @@ std::string withName(const std::string& code, std::string name) {
 			c = ' ';
 	size_t start = code.find_first_not_of(" \t\r\n");
 	if (start == std::string::npos)
-		return "// Metaheuristic Labs · Hydra: " + name + "\n";
+		return "// Metaheuristic Labs · Cymatix: " + name + "\n";
 	size_t end = code.find('\n', start);
 	std::string line = code.substr(start, end == std::string::npos ? std::string::npos : end - start);
 	std::string rest = end == std::string::npos ? "" : code.substr(end);
 	if (line.compare(0, 2, "//") == 0) {
 		size_t colon = line.rfind(':');
-		std::string head = colon != std::string::npos ? line.substr(0, colon + 1) : std::string("// Metaheuristic Labs · Hydra:");
+		std::string head = colon != std::string::npos ? line.substr(0, colon + 1) : std::string("// Metaheuristic Labs · Cymatix:");
 		return code.substr(0, start) + head + " " + name + rest;
 	}
-	return "// Metaheuristic Labs · Hydra: " + name + "\n" + code;
+	return "// Metaheuristic Labs · Cymatix: " + name + "\n" + code;
 }
 
 std::string readFile(const std::string& path) {
@@ -103,11 +103,11 @@ struct Scenes : Module {
 
 	// Only the UI thread touches the scene code.
 	std::string scenes[NUM_SCENES];
-	std::atomic<int> active{-1};     // scene loaded into Hydra, -1 for none
+	std::atomic<int> active{-1};     // scene loaded into Cymatix, -1 for none
 	std::atomic<int> requested{-1};  // set by the audio thread, applied by the UI thread
 	uint32_t lastCodeEdit = 0;
 	bool editSeen = false;
-	Hydra* linkedHydra = nullptr;    // UI thread only
+	Cymatix* linkedHydra = nullptr;    // UI thread only
 
 	dsp::SchmittTrigger padTrig[NUM_SCENES];
 	dsp::SchmittTrigger nextTrig, resetTrig;
@@ -209,15 +209,15 @@ struct Scenes : Module {
 
 	// ---- UI thread
 
-	/** Hydra beside this module, or one module further along (past the Editor). */
-	Hydra* findHydra() {
+	/** Cymatix beside this module, or one module further along (past the Editor). */
+	Cymatix* findCymatix() {
 		Module* left = leftExpander.module;
 		Module* right = rightExpander.module;
 		for (int step = 0; step < 2; step++) {
-			if (left && left->model == modelHydra)
-				return static_cast<Hydra*>(left);
-			if (right && right->model == modelHydra)
-				return static_cast<Hydra*>(right);
+			if (left && left->model == modelCymatix)
+				return static_cast<Cymatix*>(left);
+			if (right && right->model == modelCymatix)
+				return static_cast<Cymatix*>(right);
 			left = left ? left->leftExpander.module : nullptr;
 			right = right ? right->rightExpander.module : nullptr;
 		}
@@ -226,7 +226,7 @@ struct Scenes : Module {
 
 	/** Called every frame from the widget. Applies requests and saves edits. */
 	void uiStep() {
-		Hydra* h = findHydra();
+		Cymatix* h = findCymatix();
 		if (h != linkedHydra) {
 			linkedHydra = h;
 			editSeen = false;
@@ -260,10 +260,10 @@ struct Scenes : Module {
 		}
 	}
 
-	/** Puts a new random patch in Hydra. No pad changes: the active pad is let go,
+	/** Puts a new random patch in Cymatix. No pad changes: the active pad is let go,
 	so later edits aren't saved over it. Save it to a pad from the pad's menu. */
 	void randomize() {
-		Hydra* h = findHydra();
+		Cymatix* h = findCymatix();
 		if (!h)
 			return;
 		h->bridge.setCode(randompatch::make(std::random_device{}()));
@@ -336,7 +336,7 @@ struct PadNameField : ui::TextField {
 				std::string code = withName(m->scenes[index], name);
 				setPad(m, index, code, "rename");
 				// keep the running copy in step, so a later edit keeps the new name
-				Hydra* h = m->findHydra();
+				Cymatix* h = m->findCymatix();
 				if (h && m->active.load() == index)
 					h->bridge.setCode(code);
 			}
@@ -411,7 +411,7 @@ struct ScenePad : app::Switch {
 		bool linked = m->linkedHydra != nullptr;
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuItem("Save the running patch here", m->scenes[i].empty() ? "" : "replaces it", [=]() {
-			if (Hydra* h = m->findHydra()) {
+			if (Cymatix* h = m->findCymatix()) {
 				setPad(m, i, h->bridge.getCode(), "save over");
 				m->active = i;
 			}
@@ -430,7 +430,7 @@ struct ScenePad : app::Switch {
 			menu->addChild(nameField);
 		}
 		menu->addChild(createMenuItem("Randomize into this pad", m->scenes[i].empty() ? "" : "replaces it", [=]() {
-			if (Hydra* h = m->findHydra()) {
+			if (Cymatix* h = m->findCymatix()) {
 				std::string code = randompatch::make(std::random_device{}());
 				setPad(m, i, code, "randomize");
 				h->bridge.setCode(code);
@@ -497,7 +497,7 @@ struct ScenesPanel : Widget {
 			text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, IN_X[i], IN_Y + GAP_JACK, inLabels[i]);
 		text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, OUT_X[0], SC_OUT_Y + GAP_JACK, "CHG");
 		text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, OUT_X[1], SC_OUT_Y + GAP_JACK, "SCN");
-		text(vg, reg, TYPE_NOTE, P.inkSoft, NVG_ALIGN_RIGHT, SCENES_W - HP, TITLE_BASELINE, "beside Hydra");
+		text(vg, reg, TYPE_NOTE, P.inkSoft, NVG_ALIGN_RIGHT, SCENES_W - HP, TITLE_BASELINE, "beside Cymatix");
 	}
 };
 
@@ -522,7 +522,7 @@ struct SceneName : Widget {
 				line = "1  Attractor Lattice";
 			}
 			else if (!module->linkedHydra) {
-				line = "place next to Hydra";
+				line = "place next to Cymatix";
 				c = INK_SOFT;
 			}
 			else {
@@ -620,4 +620,4 @@ struct ScenesWidget : ModuleWidget {
 	}
 };
 
-Model* modelScenes = createModel<Scenes, ScenesWidget>("HydraScenes");
+Model* modelScenes = createModel<Scenes, ScenesWidget>("CymatixScenes");

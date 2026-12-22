@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Beat Mosh
+// Metaheuristic Labs · Cymatix: Beat Mosh
 // hydra-datamosh with Hydra-FCS. A lattice is moshed and reset on every beat
 // from CLK, then twisted through a hypotrochoid in the loop.
 // K1 lattice size, K2 hypotrochoid amount, K3 hue walk, K4 trail length

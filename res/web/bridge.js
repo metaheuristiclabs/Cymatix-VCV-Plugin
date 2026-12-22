@@ -1,4 +1,4 @@
-// Hydra page for the VCV Rack "Hydra" module.
+// Browser page for the VCV Rack "Cymatix" module (its browser renderer).
 // Runs hydra-synth, defines the CV functions (uni, bi, voct, outUni, ...),
 // and talks to the module over a WebSocket on the same local address.
 (() => {
@@ -6,7 +6,7 @@
 
   const NUM_IN = 8, NUM_KNOB = 4, NUM_OUT = 4
 
-  const DEFAULT_CODE = `// Hydra in VCV Rack. Ctrl+Shift+Enter runs it and saves it in the patch.
+  const DEFAULT_CODE = `// Cymatix in VCV Rack. Ctrl+Shift+Enter runs it and saves it in the patch.
 // CV 1 (0-10 V) sets the stripes, CV 2 (+/-5 V) scrolls them,
 // CV 3 turns the picture, CV 4 sets the mirror count,
 // knobs K1 and K2 set the noise warp.

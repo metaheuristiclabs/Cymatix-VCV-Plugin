@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Torus Chart
+// Metaheuristic Labs · Cymatix: Torus Chart
 // Hydra-FCS. A parametric torus in RGB, cut into contour lines by the
 // explicit circle, then charted inside the loop by the 4D torus matrix.
 // The knobs are second-order: each sets how fast something moves inside the

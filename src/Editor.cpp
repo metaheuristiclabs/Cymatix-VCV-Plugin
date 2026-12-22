@@ -1,12 +1,12 @@
-// Hydra Editor: an expander that shows the running Hydra patch as editable
+// Cymatix Editor: an expander that shows the running Cymatix patch as editable
 // text inside Rack. Ctrl+Enter (or RUN) sends it to the browser, where it runs
 // and is saved in the patch, and into the active Scenes pad, the same as
 // Ctrl+Shift+Enter in the browser. The browser's status line, errors included,
 // is shown under the text.
 //
-// It links to a Hydra module beside it, or one module further along the row,
-// so the order Hydra, Scenes, Editor works too.
-#include "Hydra.hpp"
+// It links to a Cymatix module beside it, or one module further along the row,
+// so the order Cymatix, Scenes, Editor works too.
+#include "Cymatix.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -19,23 +19,23 @@ const float ED_BTN_Y = 117.0f, ED_BTN_H = 6.0f, ED_BTN_W = 14.0f;
 const float ED_LOGO_X = 0.75f;     // logo centre, as a fraction of the panel width
 }
 
-struct HydraEditor : Module {
+struct CymatixEditor : Module {
 	int width = EDITOR_DEFAULT_HP;
 	int panelTheme = THEME_DARK;
 
-	HydraEditor() {
+	CymatixEditor() {
 		config(0, 0, 0, 0);
 	}
 
-	/** Hydra next to this module, or one step further along (past Scenes). */
-	Hydra* findHydra() {
+	/** Cymatix next to this module, or one step further along (past Scenes). */
+	Cymatix* findCymatix() {
 		Module* left = leftExpander.module;
 		Module* right = rightExpander.module;
 		for (int step = 0; step < 2; step++) {
-			if (left && left->model == modelHydra)
-				return static_cast<Hydra*>(left);
-			if (right && right->model == modelHydra)
-				return static_cast<Hydra*>(right);
+			if (left && left->model == modelCymatix)
+				return static_cast<Cymatix*>(left);
+			if (right && right->model == modelCymatix)
+				return static_cast<Cymatix*>(right);
 			left = left ? left->leftExpander.module : nullptr;
 			right = right ? right->rightExpander.module : nullptr;
 		}
@@ -57,7 +57,7 @@ struct HydraEditor : Module {
 	}
 };
 
-static const Palette& editorPalette(HydraEditor* m) {
+static const Palette& editorPalette(CymatixEditor* m) {
 	return palette(themeIsLight(m ? m->panelTheme : THEME_DARK));
 }
 
@@ -355,7 +355,7 @@ struct CodeField : app::LedDisplayTextField {
 };
 
 struct EditorButton : OpaqueWidget {
-	HydraEditor* module = nullptr;
+	CymatixEditor* module = nullptr;
 	std::string label;
 	std::function<void()> action;
 	bool hovered = false;
@@ -391,7 +391,7 @@ struct EditorButton : OpaqueWidget {
 };
 
 struct EditorPanel : Widget {
-	HydraEditor* module = nullptr;
+	CymatixEditor* module = nullptr;
 	EditorWidget* ew = nullptr;
 	void draw(const DrawArgs& args) override;
 };
@@ -404,10 +404,10 @@ struct EditorWidget : ModuleWidget {
 	widget::SvgWidget* logo;
 	int shownLight = -1;
 	uint32_t seenCode = (uint32_t) -1;
-	std::string loadedCode;   // what the field last took from Hydra
-	Hydra* linked = nullptr;
+	std::string loadedCode;   // what the field last took from Cymatix
+	Cymatix* linked = nullptr;
 
-	EditorWidget(HydraEditor* module) {
+	EditorWidget(CymatixEditor* module) {
 		setModule(module);
 		box.size = Vec(EDITOR_DEFAULT_HP * RACK_GRID_WIDTH, RACK_GRID_HEIGHT);
 
@@ -421,7 +421,7 @@ struct EditorWidget : ModuleWidget {
 		field->multiline = true;
 		field->color = INK;
 		field->bgColor = SCREEN;
-		field->placeholder = "Place beside Hydra (or beside Scenes next to Hydra).\nThe running patch shows here; Ctrl+Enter runs your edit.";
+		field->placeholder = "Place beside Cymatix (or beside Scenes next to Cymatix).\nThe running patch shows here; Ctrl+Enter runs your edit.";
 		addChild(field);
 
 		runBtn = new EditorButton;
@@ -443,7 +443,7 @@ struct EditorWidget : ModuleWidget {
 	}
 
 	void layout() {
-		HydraEditor* m = dynamic_cast<HydraEditor*>(module);
+		CymatixEditor* m = dynamic_cast<CymatixEditor*>(module);
 		int hp = m ? m->width : EDITOR_DEFAULT_HP;
 		box.size.x = hp * RACK_GRID_WIDTH;
 		panel->box.size = box.size;
@@ -459,8 +459,8 @@ struct EditorWidget : ModuleWidget {
 	}
 
 	void run() {
-		HydraEditor* m = dynamic_cast<HydraEditor*>(module);
-		Hydra* h = m ? m->findHydra() : nullptr;
+		CymatixEditor* m = dynamic_cast<CymatixEditor*>(module);
+		Cymatix* h = m ? m->findCymatix() : nullptr;
 		if (!h)
 			return;
 		std::string code = field->getText();
@@ -470,8 +470,8 @@ struct EditorWidget : ModuleWidget {
 	}
 
 	void revert() {
-		HydraEditor* m = dynamic_cast<HydraEditor*>(module);
-		Hydra* h = m ? m->findHydra() : nullptr;
+		CymatixEditor* m = dynamic_cast<CymatixEditor*>(module);
+		Cymatix* h = m ? m->findCymatix() : nullptr;
 		if (!h)
 			return;
 		loadedCode = h->bridge.getCode();
@@ -482,7 +482,7 @@ struct EditorWidget : ModuleWidget {
 	bool edited() { return field->getText() != loadedCode; }
 
 	void step() override {
-		HydraEditor* m = dynamic_cast<HydraEditor*>(module);
+		CymatixEditor* m = dynamic_cast<CymatixEditor*>(module);
 		if (m) {
 			int l = themeIsLight(m->panelTheme);
 			if (l != shownLight) {
@@ -490,12 +490,12 @@ struct EditorWidget : ModuleWidget {
 				logo->setSvg(Svg::load(asset::plugin(pluginInstance, l ? "res/Editor-logo-light.svg" : "res/Editor-logo.svg")));
 				layout();
 			}
-			Hydra* h = m->findHydra();
+			Cymatix* h = m->findCymatix();
 			if (h != linked) {
 				linked = h;
 				seenCode = (uint32_t) -1;
 			}
-			// take new code from Hydra (a pad press, a browser edit, Randomize)
+			// take new code from Cymatix (a pad press, a browser edit, Randomize)
 			// unless you are in the middle of typing an edit here
 			if (h) {
 				uint32_t s = h->bridge.codeChangeSerial();
@@ -514,13 +514,13 @@ struct EditorWidget : ModuleWidget {
 	}
 
 	void appendContextMenu(Menu* menu) override {
-		HydraEditor* m = dynamic_cast<HydraEditor*>(module);
+		CymatixEditor* m = dynamic_cast<CymatixEditor*>(module);
 		if (!m)
 			return;
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Editor"));
-		menu->addChild(createMenuItem("Run", "Ctrl+Enter", [=]() { run(); }, !m->findHydra()));
-		menu->addChild(createMenuItem("Revert to the running patch", "", [=]() { revert(); }, !m->findHydra()));
+		menu->addChild(createMenuItem("Run", "Ctrl+Enter", [=]() { run(); }, !m->findCymatix()));
+		menu->addChild(createMenuItem("Revert to the running patch", "", [=]() { revert(); }, !m->findCymatix()));
 		menu->addChild(createIndexSubmenuItem("Width", {"16 HP", "24 HP", "32 HP", "40 HP", "48 HP"},
 			[=]() {
 				switch (m->width) { case 16: return 0; case 32: return 2; case 40: return 3; case 48: return 4; default: return 1; }
@@ -599,13 +599,13 @@ void EditorPanel::draw(const DrawArgs& args) {
 	// status: link state, edits waiting, or the browser's last line
 	std::string msg;
 	NVGcolor c = P.inkSoft;
-	Hydra* h = module ? module->findHydra() : nullptr;
+	Cymatix* h = module ? module->findCymatix() : nullptr;
 	if (!module)
-		msg = "edit Hydra code inside Rack";
+		msg = "edit Cymatix code inside Rack";
 	else if (!h)
-		msg = "place beside Hydra or Scenes";
-	else if (h->bridge.clients.load() == 0)
-		msg = "press OPEN on Hydra to start the visualizer";
+		msg = "place beside Cymatix or Scenes";
+	else if (!h->live())
+		msg = h->renderMode == RENDER_MODULE ? "starting the patch" : "press OPEN on Cymatix to start the browser view";
 	else {
 		std::string log;
 		bool err = false;
@@ -630,4 +630,4 @@ void EditorPanel::draw(const DrawArgs& args) {
 	Widget::draw(args);
 }
 
-Model* modelEditor = createModel<HydraEditor, EditorWidget>("HydraEditor");
+Model* modelEditor = createModel<CymatixEditor, EditorWidget>("CymatixEditor");

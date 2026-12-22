@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Hypercone
+// Metaheuristic Labs · Cymatix: Hypercone
 // Hydra-FCS. The README's hypercone: a spiral pushed through a 4D cone whose
 // matrix comes from a Mobius strip. The loop turns it through the strip again.
 // K1 cone opening, K2 strip twist in the loop, K3 hue walk, K4 trail length

@@ -26,16 +26,19 @@ If Windows asks whether Rack can use the network: the module's server only liste
 
 | Path | What it is |
 |---|---|
-| `src/Hydra.cpp` | The module, panel drawing, preview screen, resize handle and knob |
-| `src/Hydra.hpp` | The Hydra module and the shared panel style |
+| `src/Cymatix.cpp` | The module's panel, screen (which also runs the in-module renderer), resize handle and knob |
+| `src/Cymatix.hpp` | The Cymatix module and the shared panel style |
+| `src/native/` | The in-module renderer: QuickJS host and OpenGL drawing (`NativeEngine.cpp`), and the OpenGL calls it looks up through Rack (`gl_min.h`) |
+| `src/quickjs/` | QuickJS (quickjs-ng 0.10.1, MIT), unchanged |
+| `res/native/` | The in-module renderer's JavaScript (`runtime.js`) and hydra-synth's shader generator, unchanged |
 | `src/Scenes.cpp` | The Scenes expander: 16 stored patches, pads, NEXT, RST and SEL |
 | `res/scenes/` | The 16 example scenes the pads start with |
 | `src/bridge.cpp`, `src/bridge.hpp` | The local HTTP and WebSocket server. No Rack dependency, so it can be tested alone |
-| `res/Hydra.svg`, `res/Scenes.svg` | Panel art, written by `tools/make_panel.py`. Labels are drawn at runtime in Figtree, since Rack ignores text in panel SVGs |
+| `res/Cymatix.svg`, `res/Scenes.svg` | Panel art, written by `tools/make_panel.py`. Labels are drawn at runtime in Figtree, since Rack ignores text in panel SVGs |
 | `res/mhlabs-logo.svg` | The logo, with its text converted to outlines by `tools/logo_text_to_paths.py` |
 | `res/knob/` | The Davies 1900H style knob in three layers, drawn by `tools/make_knob.py` |
-| `res/web/` | The visualizer page (`index.html`, `bridge.js`) and the bundled `hydra-synth.js` |
-| `test/` | `bridge_harness.cpp` runs the server without Rack; `page_test.mjs` checks the page in headless Chrome |
+| `res/web/` | The browser renderer's page (`index.html`, `bridge.js`) and the bundled `hydra-synth.js` |
+| `test/` | `bridge_harness.cpp` runs the server without Rack; `page_test.mjs` checks the page in headless Chrome; `native_harness.cpp` runs the in-module renderer in an X11 window (Xvfb works) and saves the picture |
 | `tools/render_preview.py` | Draws a mock-up of the panel without Rack |
 
 ## How the module and the page talk

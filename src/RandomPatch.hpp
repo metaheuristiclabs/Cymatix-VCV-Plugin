@@ -1,9 +1,9 @@
-// Random Hydra patches, in the spirit of the random button on hydra.ojack.xyz,
+// Random Cymatix patches, in the spirit of the random button on hydra.ojack.xyz,
 // but built the way the example scenes are: a structured seed shape, a
 // feedback loop that warps and recolors it, and every moving part wired to
 // the knobs and CV inputs. The dice are rolled once, when the patch is made;
 // the patch itself has no noise or random values, so Rack's modulators drive
-// it. Plain Hydra only, so it works without the internet.
+// it. Plain Cymatix only, so it works without the internet.
 #pragma once
 #include <random>
 #include <string>
@@ -83,7 +83,7 @@ inline std::string make(uint32_t seed) {
 	char id[16];
 	std::snprintf(id, sizeof(id), "%04u", seed % 10000);
 	std::string code;
-	code += std::string("// Metaheuristic Labs · Hydra: Random ") + id + "\n";
+	code += std::string("// Metaheuristic Labs · Cymatix: Random ") + id + "\n";
 	code += "// Made by Randomize. K1 shape, K2 warp, K3 color per pass, K4 trail length\n";
 	code += "// CV 1 (±5 V) shape offset, CV 2 turns or folds, CV 3 (±5 V) spin, CV 4 zoom\n";
 	code += loop + mix + "\n  .out()\n\n";

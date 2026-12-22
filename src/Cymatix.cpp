@@ -1,17 +1,20 @@
-// Hydra module widgets: panel, preview screen, OPEN button, resize handle, knob.
-#include "Hydra.hpp"
+// Cymatix module widgets: panel, preview screen, OPEN button, resize handle, knob.
+#include "Cymatix.hpp"
+#include "native/NativeEngine.hpp"
+#include <map>
+#include <thread>
 
-// The faceplate: control section art from res/Hydra.svg, the extension drawn
+// The faceplate: control section art from res/Cymatix.svg, the extension drawn
 // to match, and all labels in Figtree (Rack ignores <text> in panel SVGs).
-struct HydraPanel : Widget {
-	Hydra* module = nullptr;
+struct CymatixPanel : Widget {
+	Cymatix* module = nullptr;
 	widget::SvgWidget* art = nullptr;
 
 	int shownLight = -1;
 
-	HydraPanel() {
+	CymatixPanel() {
 		art = new widget::SvgWidget;
-		art->setSvg(Svg::load(asset::plugin(pluginInstance, "res/Hydra.svg")));
+		art->setSvg(Svg::load(asset::plugin(pluginInstance, "res/Cymatix.svg")));
 		addChild(art);
 	}
 
@@ -21,7 +24,7 @@ struct HydraPanel : Widget {
 		int l = light();
 		if (l != shownLight) {
 			shownLight = l;
-			art->setSvg(Svg::load(asset::plugin(pluginInstance, palette(l).hydraSvg)));
+			art->setSvg(Svg::load(asset::plugin(pluginInstance, palette(l).mainSvg)));
 		}
 		Widget::step();
 	}
@@ -48,7 +51,7 @@ struct HydraPanel : Widget {
 		auto semi = font("Figtree-SemiBold.ttf");
 		auto reg = font("Figtree-Regular.ttf");
 
-		text(vg, bold, TYPE_TITLE, P.ink, NVG_ALIGN_LEFT, HP, TITLE_BASELINE, "HYDRA");
+		text(vg, bold, TYPE_TITLE, P.ink, NVG_ALIGN_LEFT, HP, TITLE_BASELINE, "CYMATIX");
 
 		for (int i = 0; i < 4; i++)
 			text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, COLS[i], KNOB_Y + GAP_ROGAN, string::f("K%d", i + 1));
@@ -60,9 +63,9 @@ struct HydraPanel : Widget {
 		for (int i = 0; i < 4; i++)
 			text(vg, reg, TYPE_LABEL, P.ink, NVG_ALIGN_CENTER, COLS[i], OUT_Y + GAP_JACK, string::f("OUT %d", i + 1));
 
-		// address of the visualizer page, under the OPEN button
-		std::string addr = module ? string::f("127.0.0.1:%d", module->bridge.port.load() ? module->bridge.port.load() : module->preferredPort)
-		                          : string::f("127.0.0.1:%d", DEFAULT_PORT);
+		// under the OPEN button: where the picture is made
+		std::string addr = !module || module->renderMode == RENDER_MODULE ? std::string("opens a browser view")
+		                   : string::f("127.0.0.1:%d", module->bridge.port.load() ? module->bridge.port.load() : module->preferredPort);
 		text(vg, reg, TYPE_NOTE, P.inkSoft, NVG_ALIGN_CENTER, OPEN_X, SYNC_Y + GAP_JACK, addr);
 		text(vg, reg, TYPE_NOTE, P.inkSoft, NVG_ALIGN_RIGHT, CONTROL_W - HP, TITLE_BASELINE, "powered by hydra-synth");
 	}
@@ -70,7 +73,7 @@ struct HydraPanel : Widget {
 
 // Thin meters under the output jacks.
 struct OutMeters : TransparentWidget {
-	Hydra* module = nullptr;
+	Cymatix* module = nullptr;
 	void drawLayer(const DrawArgs& args, int layer) override {
 		if (layer != 1)
 			return;
@@ -100,7 +103,7 @@ struct OutMeters : TransparentWidget {
 };
 
 struct OpenButton : OpaqueWidget {
-	Hydra* module = nullptr;
+	Cymatix* module = nullptr;
 	bool hovered = false;
 
 	void onEnter(const EnterEvent& e) override { hovered = true; }
@@ -109,7 +112,7 @@ struct OpenButton : OpaqueWidget {
 	void onButton(const ButtonEvent& e) override {
 		if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT) {
 			if (module)
-				system::openBrowser(module->url());
+				module->openInBrowser();
 			e.consume(this);
 		}
 		OpaqueWidget::onButton(e);
@@ -138,7 +141,7 @@ struct OpenButton : OpaqueWidget {
 	void drawLayer(const DrawArgs& args, int layer) override {
 		if (layer == 1) {
 			// connection dot, glowing when a page is connected
-			bool on = module && module->bridge.clients.load() > 0;
+			bool on = module && module->live();
 			float r = mm2px(0.9f);
 			float cx = mm2px(3.2f), cy = box.size.y / 2;
 			nvgBeginPath(args.vg);
@@ -157,25 +160,242 @@ struct OpenButton : OpaqueWidget {
 	}
 };
 
-// The resizable preview screen.
+// Fetches a library a patch loads from the web (Hydra-FCS, say) for the
+// in-module renderer, once, into the user folder; later loads read the copy.
+struct WebCache {
+	struct Job {
+		std::string url, path, text, error;
+		std::atomic<int> state{0};  // 0 waiting, 1 done, -1 failed
+		std::thread thread;
+	};
+	std::map<int, Job*> jobs;
+	int nextId = 1;
+
+	~WebCache() {
+		for (auto& kv : jobs) {
+			if (kv.second->thread.joinable())
+				kv.second->thread.join();
+			delete kv.second;
+		}
+	}
+
+	static std::string cachePath(const std::string& url) {
+		uint64_t h = 1469598103934665603ULL;  // FNV-1a
+		for (unsigned char c : url)
+			h = (h ^ c) * 1099511628211ULL;
+		return asset::user(string::f("MetaheuristicLabs/cache/%016llx.js", (unsigned long long) h));
+	}
+
+	static bool readText(const std::string& path, std::string& out) {
+		FILE* f = std::fopen(path.c_str(), "rb");
+		if (!f)
+			return false;
+		char buf[4096];
+		size_t n;
+		out.clear();
+		while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+			out.append(buf, n);
+		std::fclose(f);
+		return !out.empty();
+	}
+
+	int start(const std::string& url) {
+		int id = nextId++;
+		Job* j = new Job;
+		j->url = url;
+		j->path = cachePath(url);
+		jobs[id] = j;
+		if (readText(j->path, j->text)) {
+			j->state = 1;
+			return id;
+		}
+		if (url.compare(0, 8, "https://") != 0) {
+			j->error = "only https addresses can be loaded";
+			j->state = -1;
+			return id;
+		}
+		j->thread = std::thread([j]() {
+			system::createDirectories(system::getDirectory(j->path));
+			std::string tmp = j->path + ".part";
+			if (network::requestDownload(j->url, tmp) && readText(tmp, j->text)) {
+				system::rename(tmp, j->path);
+				j->state = 1;
+			}
+			else {
+				system::remove(tmp);
+				j->error = "download failed";
+				j->state = -1;
+			}
+		});
+		return id;
+	}
+
+	int poll(int id, std::string& out) {
+		auto it = jobs.find(id);
+		if (it == jobs.end()) {
+			out = "unknown request";
+			return -1;
+		}
+		Job* j = it->second;
+		int st = j->state.load();
+		if (st == 0)
+			return 0;
+		if (j->thread.joinable())
+			j->thread.join();
+		out = st > 0 ? j->text : j->error;
+		delete j;
+		jobs.erase(it);
+		return st;
+	}
+};
+
+// The resizable preview screen. In the module it also runs the patch.
 struct PreviewScreen : OpaqueWidget {
-	Hydra* module = nullptr;
+	Cymatix* module = nullptr;
 	hb::Frame frame;
 	int image = -1;
 	int imageW = 0, imageH = 0;
 	bool dirty = false;
 	NVGcontext* imageVg = nullptr;
 
+	// in-module renderer
+	std::unique_ptr<nat::Engine> engine;
+	std::unique_ptr<WebCache> web;
+	bool engineFailed = false;
+	uint32_t codeSerial = 0xffffffff;
+	std::string runningCode;
+	double lastTime = 0.0;
+	int nativeImage = -1;
+	unsigned nativeTex = 0;
+	int nativeW = 0, nativeH = 0;
+	NVGcontext* nativeVg = nullptr;
+
 	~PreviewScreen() {
 		if (image >= 0 && imageVg)
 			nvgDeleteImage(imageVg, image);
+		if (nativeImage >= 0 && nativeVg)
+			nvgDeleteImage(nativeVg, nativeImage);
+		if (engine)
+			engine->releaseGl();
+		if (module)
+			module->nativeRunning = false;
+	}
+
+	void onContextDestroy(const ContextDestroyEvent& e) override {
+		// the GL objects go with the context; they are made again on the next frame
+		if (engine)
+			engine->releaseGl();
+		if (nativeImage >= 0 && nativeVg)
+			nvgDeleteImage(nativeVg, nativeImage);
+		nativeImage = -1;
+		image = -1;
+		OpaqueWidget::onContextDestroy(e);
+	}
+
+	bool startEngine() {
+		if (engine)
+			return true;
+		if (engineFailed)
+			return false;
+		engine.reset(new nat::Engine);
+		web.reset(new WebCache);
+		nat::Host host;
+		host.nativeRoot = asset::plugin(pluginInstance, "res/native");
+		host.webRoot = asset::plugin(pluginInstance, "res/web");
+		host.getProcAddress = [](const char* name) { return (void*) glfwGetProcAddress(name); };
+		Cymatix* m = module;
+		host.log = [m](const std::string& msg, bool err) { m->bridge.setLog(msg, err); };
+		WebCache* w = web.get();
+		host.fetchStart = [w](const std::string& url) { return w->start(url); };
+		host.fetchPoll = [w](int id, std::string& out) { return w->poll(id, out); };
+		std::string err;
+		if (!engine->init(host, err)) {
+			WARN("Cymatix: the in-module renderer did not start: %s", err.c_str());
+			module->bridge.setLog("the in-module renderer did not start: " + err, true);
+			engine.reset();
+			engineFailed = true;
+			return false;
+		}
+		codeSerial = 0xffffffff;
+		runningCode.clear();
+		lastTime = system::getTime();
+		return true;
+	}
+
+	// render size: the chosen width, in the screen's shape
+	void nativeSize(int& w, int& h) {
+		w = NATIVE_WIDTHS[clamp(module->nativeRes, 0, 3)];
+		float pad = mm2px(0.6f);
+		float bw = box.size.x - 2 * pad, bh = box.size.y - 2 * pad;
+		// the patch draws in the screen's own shape, the way a browser window would
+		float aspect = (visible && bw > 1.f && bh > 1.f) ? bw / bh : 16.f / 9.f;
+		aspect = clamp(aspect, 0.25f, 4.f);
+		h = clamp((int) std::round(w / aspect), 16, 2048);
+	}
+
+	void stepNative() {
+		if (!startEngine())
+			return;
+		// new code from the patch, the Editor or Scenes
+		uint32_t serial = module->bridge.codeChangeSerial();
+		if (serial != codeSerial) {
+			codeSerial = serial;
+			std::string code = module->bridge.getCode();
+			if (code.find_first_not_of(" \t\r\n") == std::string::npos) {
+				code = nat::DEFAULT_CODE;
+				module->bridge.setCode(code);
+				codeSerial = module->bridge.codeChangeSerial();
+			}
+			if (code != runningCode) {
+				runningCode = code;
+				engine->run(code);
+			}
+		}
+		nat::RackState st;
+		for (int i = 0; i < hb::NUM_IN; i++) {
+			st.cv[i] = module->bridge.cv[i].load(std::memory_order_relaxed);
+			st.connected[i] = module->bridge.cvConnected[i].load(std::memory_order_relaxed);
+		}
+		for (int i = 0; i < hb::NUM_KNOB; i++)
+			st.knob[i] = module->bridge.knob[i].load(std::memory_order_relaxed);
+		st.bpm = module->bridge.bpm.load();
+		st.beats = module->bridge.beats.load();
+		st.resets = module->bridge.resets.load();
+		double now = system::getTime();
+		double dt = (now - lastTime) * 1000.0;
+		lastTime = now;
+		int w, h;
+		nativeSize(w, h);
+		engine->frame(dt, st, w, h);
+		for (int i = 0; i < hb::NUM_OUT; i++)
+			module->bridge.out[i].store(engine->outVolts[i], std::memory_order_relaxed);
+		module->nativeRunning = engine->displayTexture() != 0;
+		module->nativeFps = engine->fps();
 	}
 
 	void step() override {
-		if (module && module->bridge.copyFrame(frame, frame.serial))
-			dirty = true;
-		if (module && module->previewWidth < 0)
-			updateAutoWidth();
+		if (module && module->renderMode == RENDER_MODULE) {
+			stepNative();
+		}
+		else {
+			if (engine) {
+				// leaving the in-module renderer: free it, the browser takes over
+				engine->releaseGl();
+				engine.reset();
+				web.reset();
+				if (nativeImage >= 0 && nativeVg)
+					nvgDeleteImage(nativeVg, nativeImage);
+				nativeImage = -1;
+				for (int i = 0; i < hb::NUM_OUT; i++)
+					module->bridge.out[i].store(0.f);
+			}
+			if (module)
+				module->nativeRunning = false;
+			if (module && module->bridge.copyFrame(frame, frame.serial))
+				dirty = true;
+			if (module && module->previewWidth < 0)
+				updateAutoWidth();
+		}
 		OpaqueWidget::step();
 	}
 
@@ -201,10 +421,10 @@ struct PreviewScreen : OpaqueWidget {
 	}
 
 	void onButton(const ButtonEvent& e) override {
-		// double-click the screen to open the full visualizer
+		// double-click the screen to open the browser view
 		if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && module) {
 			double now = system::getTime();
-			if (now - lastClick < 0.35)
+			if (now - lastClick < 0.35 && module->renderMode == RENDER_BROWSER)
 				system::openBrowser(module->url());
 			lastClick = now;
 		}
@@ -220,14 +440,65 @@ struct PreviewScreen : OpaqueWidget {
 		nvgFill(vg);
 	}
 
+	// Fit: whole picture, letterboxed. Fill: covers the screen, edges cropped.
+	// Stretch: covers the screen, aspect ignored.
+	void drawPicture(NVGcontext* vg, int img, int iw, int ih) {
+		float pad = mm2px(0.6f);
+		float bw = box.size.x - 2 * pad, bh = box.size.y - 2 * pad;
+		int mode = module->previewScale;
+		float w, h;
+		if (mode == PREVIEW_STRETCH) {
+			w = bw;
+			h = bh;
+		}
+		else {
+			float sx = bw / iw, sy = bh / ih;
+			float scale = mode == PREVIEW_FILL ? std::max(sx, sy) : std::min(sx, sy);
+			w = iw * scale;
+			h = ih * scale;
+		}
+		float x = pad + (bw - w) / 2, y = pad + (bh - h) / 2;
+		nvgSave(vg);
+		nvgIntersectScissor(vg, pad, pad, bw, bh);
+		NVGpaint p = nvgImagePattern(vg, x, y, w, h, 0.f, img, 1.f);
+		nvgBeginPath(vg);
+		nvgRect(vg, std::max(x, pad), std::max(y, pad), std::min(w, bw), std::min(h, bh));
+		nvgFillPaint(vg, p);
+		nvgFill(vg);
+		nvgRestore(vg);
+	}
+
 	void drawLayer(const DrawArgs& args, int layer) override {
 		if (layer != 1) {
 			OpaqueWidget::drawLayer(args, layer);
 			return;
 		}
 		NVGcontext* vg = args.vg;
-		bool connected = module && module->bridge.clients.load() > 0;
-		if (connected && frame.w > 0) {
+		bool native = module && module->renderMode == RENDER_MODULE;
+		bool connected = module && !native && module->bridge.clients.load() > 0;
+		bool shown = false;
+		if (native && engine && engine->displayTexture()) {
+			unsigned tex = engine->displayTexture();
+			int tw = engine->displayWidth(), th = engine->displayHeight();
+			if (nativeImage >= 0 && (tex != nativeTex || tw != nativeW || th != nativeH || nativeVg != vg)) {
+				if (nativeVg)
+					nvgDeleteImage(nativeVg, nativeImage);
+				nativeImage = -1;
+			}
+			if (nativeImage < 0) {
+				// the engine owns the texture; NanoVG only draws it
+				nativeImage = nvglCreateImageFromHandleGL2(vg, tex, tw, th, NVG_IMAGE_FLIPY | NVG_IMAGE_NODELETE);
+				nativeTex = tex;
+				nativeW = tw;
+				nativeH = th;
+				nativeVg = vg;
+			}
+			if (nativeImage >= 0) {
+				drawPicture(vg, nativeImage, nativeW, nativeH);
+				shown = true;
+			}
+		}
+		else if (connected && frame.w > 0) {
 			if (image >= 0 && (imageW != frame.w || imageH != frame.h || imageVg != vg)) {
 				if (imageVg)
 					nvgDeleteImage(imageVg, image);
@@ -244,59 +515,45 @@ struct PreviewScreen : OpaqueWidget {
 				nvgUpdateImage(vg, image, frame.rgba.data());
 				dirty = false;
 			}
-			// Fit: whole picture, letterboxed. Fill: covers the screen, edges cropped.
-			// Stretch: covers the screen, aspect ignored.
-			float pad = mm2px(0.6f);
-			float bw = box.size.x - 2 * pad, bh = box.size.y - 2 * pad;
-			int mode = module->previewScale;
-			float w, h;
-			if (mode == PREVIEW_STRETCH) {
-				w = bw;
-				h = bh;
-			}
-			else {
-				float sx = bw / imageW, sy = bh / imageH;
-				float scale = mode == PREVIEW_FILL ? std::max(sx, sy) : std::min(sx, sy);
-				w = imageW * scale;
-				h = imageH * scale;
-			}
-			float x = pad + (bw - w) / 2, y = pad + (bh - h) / 2;
-			nvgSave(vg);
-			nvgIntersectScissor(vg, pad, pad, bw, bh);
-			NVGpaint p = nvgImagePattern(vg, x, y, w, h, 0.f, image, 1.f);
-			nvgBeginPath(vg);
-			nvgRect(vg, std::max(x, pad), std::max(y, pad), std::min(w, bw), std::min(h, bh));
-			nvgFillPaint(vg, p);
-			nvgFill(vg);
-			nvgRestore(vg);
+			drawPicture(vg, image, imageW, imageH);
+			shown = true;
 		}
-		else {
+		if (!shown) {
 			auto semi = font("Figtree-SemiBold.ttf");
 			auto reg = font("Figtree-Regular.ttf");
 			float cx = box.size.x / 2, cy = box.size.y / 2;
 			if (semi && reg && box.size.x > mm2px(20.f)) {
+				std::string title = !module ? "cymatix" : native ? "Starting…" : "Press OPEN to start the browser view";
+				std::string sub = !module ? "live-coded video in the rack" : native ? "" : module->url();
+				if (native && engineFailed)
+					title = "The in-module renderer could not start";
 				nvgFontFaceId(vg, semi->handle);
 				nvgFontSize(vg, mm2px(TYPE_LABEL * NVG_EM));
 				nvgFillColor(vg, INK);
 				nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_BASELINE);
-				nvgText(vg, cx, cy - mm2px(2.f), module ? "Press OPEN to start the visualizer" : "hydra", nullptr);
+				nvgText(vg, cx, cy - mm2px(2.f), title.c_str(), nullptr);
 				nvgFontFaceId(vg, reg->handle);
 				nvgFontSize(vg, mm2px(TYPE_NOTE * NVG_EM));
 				nvgFillColor(vg, INK_SOFT);
-				std::string sub = module ? module->url() : "live-coded video in the rack";
 				nvgText(vg, cx, cy + mm2px(2.6f), sub.c_str(), nullptr);
 			}
 		}
 		// status line
-		if (module && connected) {
+		if (module && shown) {
 			auto reg = font("Figtree-Regular.ttf");
 			if (reg) {
 				nvgFontFaceId(vg, reg->handle);
 				nvgFontSize(vg, mm2px(1.7f * NVG_EM));
 				nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_BASELINE);
 				nvgFillColor(vg, nvgTransRGBA(INK, 150));
-				int n = module->bridge.clients.load();
-				std::string s = string::f("%d page%s  %.0f fps", n, n == 1 ? "" : "s", module->bridge.pageFps.load());
+				std::string s;
+				if (native) {
+					s = string::f("in the module  %.0f fps", module->nativeFps.load());
+				}
+				else {
+					int n = module->bridge.clients.load();
+					s = string::f("%d page%s  %.0f fps", n, n == 1 ? "" : "s", module->bridge.pageFps.load());
+				}
 				float bpm = module->bridge.bpm.load();
 				if (bpm > 0.f)
 					s += string::f("  %.1f bpm", bpm);
@@ -308,7 +565,7 @@ struct PreviewScreen : OpaqueWidget {
 };
 
 struct ResizeHandle : OpaqueWidget {
-	Hydra* module = nullptr;
+	Cymatix* module = nullptr;
 	Vec dragPos;
 	Rect originalBox;
 
@@ -353,11 +610,11 @@ struct ResizeHandle : OpaqueWidget {
 
 // Davies 1900H style knob, drawn for this plugin (tools/make_knob.py):
 // static skirt, turning fluted cap with the white line, static highlight.
-struct HydraKnob : app::SvgKnob {
+struct CymatixKnob : app::SvgKnob {
 	widget::SvgWidget* bg;
 	widget::SvgWidget* fg;
 
-	HydraKnob() {
+	CymatixKnob() {
 		minAngle = -0.83f * M_PI;
 		maxAngle = 0.83f * M_PI;
 		bg = new widget::SvgWidget;
@@ -371,16 +628,16 @@ struct HydraKnob : app::SvgKnob {
 	}
 };
 
-struct HydraWidget : ModuleWidget {
-	HydraPanel* panel;
+struct CymatixWidget : ModuleWidget {
+	CymatixPanel* panel;
 	PreviewScreen* screen;
 	ResizeHandle* handle;
 
-	HydraWidget(Hydra* module) {
+	CymatixWidget(Cymatix* module) {
 		setModule(module);
 		box.size = Vec(RACK_GRID_WIDTH * (module ? module->width : DEFAULT_HP), RACK_GRID_HEIGHT);
 
-		panel = new HydraPanel;
+		panel = new CymatixPanel;
 		panel->module = module;
 		panel->box.size = box.size;
 		addChild(panel);
@@ -390,14 +647,14 @@ struct HydraWidget : ModuleWidget {
 		addChild(screen);
 
 		for (int i = 0; i < hb::NUM_KNOB; i++)
-			addParam(createParamCentered<HydraKnob>(mm2px(Vec(COLS[i], KNOB_Y)), module, Hydra::KNOB_PARAMS + i));
+			addParam(createParamCentered<CymatixKnob>(mm2px(Vec(COLS[i], KNOB_Y)), module, Cymatix::KNOB_PARAMS + i));
 		for (int r = 0; r < 2; r++)
 			for (int i = 0; i < 4; i++)
-				addInput(createInputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[i], CV_Y[r])), module, Hydra::CV_INPUTS + r * 4 + i));
-		addInput(createInputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[0], SYNC_Y)), module, Hydra::CLK_INPUT));
-		addInput(createInputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[1], SYNC_Y)), module, Hydra::RST_INPUT));
+				addInput(createInputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[i], CV_Y[r])), module, Cymatix::CV_INPUTS + r * 4 + i));
+		addInput(createInputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[0], SYNC_Y)), module, Cymatix::CLK_INPUT));
+		addInput(createInputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[1], SYNC_Y)), module, Cymatix::RST_INPUT));
 		for (int i = 0; i < hb::NUM_OUT; i++)
-			addOutput(createOutputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[i], OUT_Y)), module, Hydra::OUT_OUTPUTS + i));
+			addOutput(createOutputCentered<DarkPJ301MPort>(mm2px(Vec(COLS[i], OUT_Y)), module, Cymatix::OUT_OUTPUTS + i));
 
 		OpenButton* open = new OpenButton;
 		open->module = module;
@@ -427,7 +684,7 @@ struct HydraWidget : ModuleWidget {
 	}
 
 	void step() override {
-		Hydra* m = dynamic_cast<Hydra*>(module);
+		Cymatix* m = dynamic_cast<Cymatix*>(module);
 		if (m) {
 			box.size.x = m->width * RACK_GRID_WIDTH;
 			// Auto with the screen hidden (12 HP): no preview needed
@@ -439,12 +696,22 @@ struct HydraWidget : ModuleWidget {
 	}
 
 	void appendContextMenu(Menu* menu) override {
-		Hydra* m = dynamic_cast<Hydra*>(module);
+		Cymatix* m = dynamic_cast<Cymatix*>(module);
 		if (!m)
 			return;
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Visualizer"));
-		menu->addChild(createMenuItem("Open in browser", m->url(), [=]() { system::openBrowser(m->url()); }));
+		menu->addChild(createIndexSubmenuItem("Draw the patch",
+			{"In the module (no browser)", "In the browser (adds cameras, audio input, datamosh)"},
+			[=]() { return (size_t) m->renderMode; },
+			[=](size_t i) { m->setRenderMode((int) i); }));
+		if (m->renderMode == RENDER_MODULE) {
+			menu->addChild(createIndexSubmenuItem("In-module resolution",
+				{"320 px wide", "640 px wide", "960 px wide", "1280 px wide"},
+				[=]() { return (size_t) m->nativeRes; },
+				[=](size_t i) { m->nativeRes = (int) i; }));
+		}
+		menu->addChild(createMenuItem("Open in browser", m->renderMode == RENDER_MODULE ? "switches to the browser" : m->url(), [=]() { m->openInBrowser(); }));
 		menu->addChild(createMenuItem("Copy address", "", [=]() { glfwSetClipboardString(APP->window->win, m->url().c_str()); }));
 		menu->addChild(createSubmenuItem("Port", string::f("%d", m->bridge.port.load()), [=](Menu* menu) {
 			for (int p = DEFAULT_PORT; p < DEFAULT_PORT + 8; p++) {
@@ -456,7 +723,8 @@ struct HydraWidget : ModuleWidget {
 					}));
 			}
 		}));
-		menu->addChild(createIndexSubmenuItem("Panel preview",
+		if (m->renderMode == RENDER_BROWSER)
+			menu->addChild(createIndexSubmenuItem("Panel preview",
 			{"Auto (sharp at any size)", "Off", "Small (128 px)", "Medium (256 px)", "Large (384 px)", "Extra large (768 px)", "Max (1024 px)"},
 			[=]() {
 				static const int widths[] = {-1, 0, 128, 256, 384, 768, 1024};
@@ -488,4 +756,4 @@ struct HydraWidget : ModuleWidget {
 	}
 };
 
-Model* modelHydra = createModel<Hydra, HydraWidget>("Hydra");
+Model* modelCymatix = createModel<Cymatix, CymatixWidget>("Cymatix");

@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Moshed Torus
+// Metaheuristic Labs · Cymatix: Moshed Torus
 // hydra-datamosh with Hydra-FCS. A parametric torus is moshed, then its
 // colors drive a 4D torus matrix that bends the loop.
 // K1 torus drift, K2 matrix amount, K3 hue walk, K4 trail length

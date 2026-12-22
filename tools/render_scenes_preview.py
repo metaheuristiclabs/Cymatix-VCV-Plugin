@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SVG mock-up of the Hydra Scenes expander panel, from res/Scenes.svg and the
+"""SVG mock-up of the Cymatix Scenes expander panel, from res/Scenes.svg and the
 layout in src/Scenes.cpp, so the look can be checked without running Rack.
 usage: render_scenes_preview.py <rack-res-dir> <plugin-dir> <out.svg>
 """
@@ -39,7 +39,7 @@ text {{ font-family: Fig; }}
 </style>
 <image href="{(plugin / "res" / f"Scenes{SUFFIX}.svg").as_uri()}" x="0" y="0" width="{W}" height="{H}"/>''']
 e.append(text(HP, 8.55, "SCENES", 2.71, INK, "start", 800))
-e.append(text(W - HP, 8.55, "beside Hydra", 2.0, SOFT, "end"))
+e.append(text(W - HP, 8.55, "beside Cymatix", 2.0, SOFT, "end"))
 for r, y in enumerate(PAD_Y):
     for c, x in enumerate(PAD_X):
         i = r * 4 + c

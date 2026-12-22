@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Modular Arithmetic
+// Metaheuristic Labs · Cymatix: Modular Arithmetic
 // hydra-arithmetics (hyper-hydra). Stripes taken modulo a curved gradient,
 // minus the last frame, folded with abs, so edges hold and re-cut each pass.
 // K1 stripe count, K2 feedback depth, K3 hue walk, K4 trail length

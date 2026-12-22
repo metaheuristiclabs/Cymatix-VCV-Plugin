@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Devil's Curve
+// Metaheuristic Labs · Cymatix: Devil's Curve
 // Hydra-FCS. The devil's curve, wrapped into bands, scales the loop from
 // inside, and the bands key the color of each pass.
 // K1 band width, K2 scale push, K3 hue walk, K4 trail length

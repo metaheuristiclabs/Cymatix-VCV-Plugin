@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Four Curves
+// Metaheuristic Labs · Cymatix: Four Curves
 // K1 presets: 1 elliptic curve, 2 Cassini ovals, 3 folium of Descartes, 4 three-fold quartic
 setFunction({
   name: 'curves', type: 'src',

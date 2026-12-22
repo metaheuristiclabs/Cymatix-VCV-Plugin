@@ -1,4 +1,4 @@
-// Metaheuristic Labs · Hydra: Klein Loop
+// Metaheuristic Labs · Cymatix: Klein Loop
 // Hydra-FCS. A Klein bottle mapped to RGB and cut into level sets by the
 // implicit sphere. The bottle's own colors steer the feedback.
 // The knobs are second-order: each sets how fast something moves inside the

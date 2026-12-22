@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes res/Hydra.svg, the 12HP control section of the Hydra panel.
+"""Writes res/Cymatix.svg, the 12HP control section of the Cymatix panel.
 
-The layout numbers match src/Hydra.cpp. Labels are not in the SVG because
+The layout numbers match src/Cymatix.cpp. Labels are not in the SVG because
 Rack ignores <text>; the module draws them in Figtree at runtime.
 The style follows Signal Function Set panels (black plates, thin rules,
 no screws) in a darker matte gray.
@@ -54,7 +54,7 @@ def build(theme):
     x0, y0 = (W - vw * s) / 2, LOGO_CY - LOGO_H / 2
     parts.append(f'<g id="BrandLogo" transform="translate({x0:.3f} {y0:.3f}) scale({s:.6f}) translate({-vx:.3f} {-vy:.3f})">{inner}</g>')
     parts.append("</svg>")
-    out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "res/Hydra.svg")
+    out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "res/Cymatix.svg")
     out = out.with_name(out.stem + SUFFIX + ".svg")
     out.write_text("\n".join(parts) + "\n")
     print("wrote", out)

@@ -4,7 +4,7 @@ Plugin* pluginInstance;
 
 void init(Plugin* p) {
 	pluginInstance = p;
-	p->addModel(modelHydra);
+	p->addModel(modelCymatix);
 	p->addModel(modelScenes);
 	p->addModel(modelEditor);
 }

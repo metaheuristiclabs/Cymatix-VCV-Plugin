@@ -24,6 +24,14 @@ ifdef ARCH_WIN
 	LDFLAGS += -lws2_32
 endif
 
+# On Linux, calls inside the plugin go to the plugin's own functions. Rack
+# exports C functions with the same names as some of QuickJS's (jansson's
+# utf8_encode, for one), and without this the plugin's QuickJS called Rack's
+# copy and crashed on the first non-ASCII text it handled.
+ifdef ARCH_LIN
+	LDFLAGS += -Wl,-Bsymbolic-functions
+endif
+
 # QuickJS needs exact floating point (JavaScript numbers), so it is built
 # without Rack's fast-math flag, and its own warnings are left to upstream.
 QUICKJS_OBJECTS := $(patsubst %, build/%.o, $(QUICKJS_SOURCES))

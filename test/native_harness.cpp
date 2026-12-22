@@ -99,19 +99,33 @@ int main(int argc, char** argv) {
 		fprintf(stderr, "init failed: %s\n", err.c_str());
 		return 1;
 	}
-	std::string code = std::string(argv[2]) == "-" ? nat::DEFAULT_CODE : readAll(argv[2]);
-	eng.run(code);
+	// several patches separated by commas run one after another, like pressing pads
+	std::vector<std::string> patches;
+	{
+		std::string list = argv[2];
+		size_t a = 0;
+		while (true) {
+			size_t b = list.find(',', a);
+			patches.push_back(list.substr(a, b == std::string::npos ? std::string::npos : b - a));
+			if (b == std::string::npos)
+				break;
+			a = b + 1;
+		}
+	}
 	nat::RackState st;
 	for (int i = 0; i < 4; i++)
 		st.knob[i] = getenv("KNOB") ? (float) atof(getenv("KNOB")) : 0.5f;
 	for (int i = 0; i < 8; i++)
 		st.cv[i] = getenv("CV") ? (float) atof(getenv("CV")) : 2.5f;
-	for (int f = 0; f < frames; f++) {
-		// keep the engine's own clock moving the way a 60 Hz frame does
-		eng.frame(1000.0 / 60.0, st, W, H);
-		GLenum e = glGetError();
-		if (e != GL_NO_ERROR)
-			fprintf(stderr, "GL error 0x%x at frame %d\n", e, f);
+	for (const std::string& p : patches) {
+		eng.run(p == "-" ? std::string(nat::DEFAULT_CODE) : readAll(p));
+		for (int f = 0; f < frames; f++) {
+			// keep the engine's own clock moving the way a 60 Hz frame does
+			eng.frame(1000.0 / 60.0, st, W, H);
+			GLenum e = glGetError();
+			if (e != GL_NO_ERROR)
+				fprintf(stderr, "GL error 0x%x at frame %d\n", e, f);
+		}
 	}
 	fprintf(stderr, "outs: %.3f %.3f %.3f %.3f (used %d %d %d %d)\n", eng.outVolts[0], eng.outVolts[1], eng.outVolts[2], eng.outVolts[3],
 		eng.outUsed[0], eng.outUsed[1], eng.outUsed[2], eng.outUsed[3]);

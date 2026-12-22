@@ -14,12 +14,13 @@ Cymatix is an independent plugin. It is not made or endorsed by the Hydra projec
 4. Patch **OUT 1** to a filter cutoff. It carries the brightness at the centre of the picture as 0 to 10 V.
 5. Add **Cymatix Editor** beside it to edit the code, or **Cymatix Scenes** to switch between 16 saved patches. The code is saved in your Rack patch.
 
-## Two renderers
+## In the module, or in the browser
 
-Right-click the module and choose **Draw the patch**:
+Cymatix draws the patch inside the module, with OpenGL in the panel's screen. Nothing opens and nothing listens on the network. **In-module resolution**, in the right-click menu, sets 320, 640 (the default), 960 or 1280 px wide, in the screen's own shape.
 
-- **In the module (no browser):** the default. The patch runs inside Rack and is drawn with OpenGL in the panel's screen. Nothing opens and nothing listens on the network. **In-module resolution** sets 320, 640 (the default), 960 or 1280 px wide, in the screen's own shape.
-- **In the browser:** for what needs a web browser: cameras and video (`s0.initCam()`), the microphone (`a.fft`), and the datamosh scenes. The module serves a page on your own computer (`127.0.0.1`) and the full hydra-synth library renders there. **OPEN** switches to this renderer and opens the page; it's also the way to show the visuals fullscreen on a second screen or projector.
+**Open in browser** is a toggle, for what needs a web browser: cameras and video (`s0.initCam()`), the microphone (`a.fft`), the datamosh scenes, or fullscreen on a second screen or projector. Press **OPEN**, or tick **Open in browser** in the right-click menu: the module starts a small server on your own computer (`127.0.0.1`) and opens the page, where the full hydra-synth library renders. Once the page connects, it draws the patch and sets the outputs, and the screen shows its picture.
+
+Close the browser tab and Cymatix goes back to drawing in the module by itself, a few seconds later, and the server stops. You can also untick **Open in browser** to go back at once. Code you run on the page is kept, so the module carries on with your edits. A new or reloaded patch always starts in the module.
 
 What works in each:
 
@@ -33,7 +34,7 @@ What works in each:
 | Datamosh (`mosh()`) | Plays without the mosh effect | Yes |
 | Fullscreen on another screen | No | Yes |
 
-So all 16 example scenes play in the module; pads 10, 11, 12 and 16 play without the datamosh effect, and switch to the browser renderer for it.
+So all 16 example scenes play in the module; pads 10, 11, 12 and 16 play without the datamosh effect; open them in the browser for it.
 
 ## The panel
 
@@ -43,13 +44,13 @@ So all 16 example scenes play in the module; pads 10, 11, 12 and 16 play without
 | **CV 1 to CV 8** | Voltage inputs, read with `uni`, `bi`, `voct`, `gate` or `cv` |
 | **CLK** | Clock input. Sets the patch's `bpm` and drives `beat()` and `phase()` |
 | **RST** | Reset input. Sets the patch's `time` and the beat count back to 0 |
-| **OPEN** | Switches to the browser renderer and opens the page. With the browser renderer, double-clicking the screen does the same |
+| **OPEN** | Opens the patch in your browser (see [In the module, or in the browser](#in-the-module-or-in-the-browser)). While the page is open, double-clicking the screen opens it again |
 | **OUT 1 to OUT 4** | Voltage outputs, set from the patch with `outUni`, `outBi`, `outGate` or `outVolts`. The bars under them show the level |
 | **Screen** | Live preview of the visuals. Drag the module's right edge to resize it, from 12 HP (no screen) to 96 HP |
 
-**Right-click menu:** the renderer and its resolution, open or copy the browser page's address, the port, the panel preview size (browser renderer), smoothing on the outputs, and clock pulses per beat (1, 2, 4, 8 or 24).
+**Right-click menu:** the Open in browser toggle, the in-module resolution, copy the browser page's address, the port, the panel preview size (while open in the browser), smoothing on the outputs, and clock pulses per beat (1, 2, 4, 8 or 24).
 
-**Panel preview (browser renderer):** **Auto**, the default, sizes the preview to the screen's real pixel size, counting Rack's zoom and your monitor, up to 1024 px wide, so it stays sharp on a wide module. You can also fix it at 128, 256, 384, 768 or 1024 px, or turn it off.
+**Panel preview (while open in the browser):** **Auto**, the default, sizes the preview to the screen's real pixel size, counting Rack's zoom and your monitor, up to 1024 px wide, so it stays sharp on a wide module. You can also fix it at 128, 256, 384, 768 or 1024 px, or turn it off.
 
 **Preview in the screen:** **Fit**, the default, shows the whole picture with dark bars where the shapes differ. **Fill** covers the whole screen and crops the edges that don't fit. **Stretch** covers the screen and squashes the picture to its shape. With Auto, Fill asks for enough pixels to stay sharp after the crop. Larger previews cost more CPU in the browser and in Rack, so above 384 px they update 20 times a second, and above 768 px 15 times a second.
 
@@ -106,7 +107,7 @@ Outputs update about 60 times a second and are smoothed so the steps don't click
 
 ## The browser page
 
-With the browser renderer, the page has its own editor.
+While the patch is open in the browser, the page has its own editor.
 
 | Keys | Action |
 |---|---|
@@ -201,7 +202,7 @@ If it doesn't appear, open `log.txt` in the user folder and search for `Metaheur
 
 - **In the module:** the patch runs on QuickJS, a small JavaScript engine built into the plugin, and hydra-synth's own shader generator turns it into OpenGL shaders. A frame that runs longer than 100 ms is stopped, so an endless loop in a patch can't freeze Rack.
 - **Network:** the in-module renderer opens no port. It only goes online when a patch loads a library from a web address with `loadScript`, as the Hydra-FCS scenes do; the first load is kept in Rack's user folder (`MetaheuristicLabs/cache`), so later loads work offline.
-- **Browser renderer:** the module runs a small web server on your own computer (`127.0.0.1`, port 7400 or the next free one), reachable only from that computer and only by its own page. You can open the page in more than one window; the newest one drives the outputs and the preview. Each Cymatix module takes its own port, shown under OPEN.
+- **Open in browser:** while the toggle is on, the module runs a small web server on your own computer (`127.0.0.1`, port 7400 or the next free one), reachable only from that computer and only by its own page. You can open the page in more than one window; the newest one drives the outputs and the preview. Each Cymatix module takes its own port, shown under OPEN.
 - **Shared patches:** code saved in a patch runs when you load it, like opening someone's Hydra link. Read code in patches from people you don't know.
 - **Offline:** hydra-synth and hydra-arithmetics are included, so pads 1 to 3 and 13 work without internet. Hydra-FCS and hydra-datamosh load from their authors' GitHub at a fixed version (through the jsDelivr CDN) the first time a scene uses them.
 - **Extensions:** `await loadScript(url)` works as in the Hydra editor and loads each address once. In the browser, `await mosh(h => h.osc().out(), { speed, key })` wraps hydra-datamosh and returns a source for `src()`; `speed` (1 to 16) and `key` can be numbers or CV functions. In the module, `mosh()` returns the same source without the effect.

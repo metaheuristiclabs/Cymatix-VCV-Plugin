@@ -605,7 +605,7 @@ void EditorPanel::draw(const DrawArgs& args) {
 	else if (!h)
 		msg = "place beside Cymatix or Scenes";
 	else if (!h->live())
-		msg = h->renderMode == RENDER_MODULE ? "starting the patch" : "press OPEN on Cymatix to start the browser view";
+		msg = "starting the patch";
 	else {
 		std::string log;
 		bool err = false;

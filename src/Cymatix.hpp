@@ -148,16 +148,31 @@ struct Cymatix : Module {
 	// In the module: the panel's screen widget runs the patch and sets these.
 	std::atomic<bool> nativeRunning{false};
 	std::atomic<float> nativeFps{0.f};
-	int renderMode = RENDER_MODULE;
 	int nativeRes = 1;  // index into NATIVE_WIDTHS
 	bool added = false;
 
+	// "Open in browser" is a toggle. The module always draws the patch itself,
+	// except while a browser page is connected; when the last tab closes, the
+	// toggle turns itself off and the local server stops.
+	int renderMode = RENDER_MODULE;      // RENDER_BROWSER while the toggle is on
+	double browserOnSince = 0.0;
+	double lastPageSeen = -1.0;           // -1 until a page connects
+	static constexpr double TAB_CLOSED_GRACE = 3.0;   // a reload doesn't count as closing
+	static constexpr double PAGE_WAIT = 90.0;         // no page at all: give up
+
+	/** A browser page is connected and draws the patch. */
+	bool browserLive() {
+		return renderMode == RENDER_BROWSER && bridge.clients.load() > 0;
+	}
+
 	bool live() {
-		return renderMode == RENDER_MODULE ? nativeRunning.load() : bridge.clients.load() > 0;
+		return browserLive() || nativeRunning.load();
 	}
 
 	void setRenderMode(int mode) {
 		renderMode = mode;
+		browserOnSince = system::getTime();
+		lastPageSeen = -1.0;
 		if (!added)
 			return;
 		if (mode == RENDER_BROWSER && !bridge.running.load())
@@ -167,8 +182,24 @@ struct Cymatix : Module {
 	}
 
 	void openInBrowser() {
-		setRenderMode(RENDER_BROWSER);
+		if (renderMode != RENDER_BROWSER || !bridge.running.load())
+			setRenderMode(RENDER_BROWSER);
 		system::openBrowser(url());
+	}
+
+	/** Called from the UI every frame: turns the toggle off once the tab is closed. */
+	void updateBrowserToggle() {
+		if (renderMode != RENDER_BROWSER)
+			return;
+		double now = system::getTime();
+		if (bridge.clients.load() > 0) {
+			lastPageSeen = now;
+			return;
+		}
+		bool closed = lastPageSeen >= 0.0 && now - lastPageSeen > TAB_CLOSED_GRACE;
+		bool neverCame = lastPageSeen < 0.0 && now - browserOnSince > PAGE_WAIT;
+		if (closed || neverCame)
+			setRenderMode(RENDER_MODULE);
 	}
 
 	void startBridge() {
@@ -183,7 +214,7 @@ struct Cymatix : Module {
 
 	void onAdd(const AddEvent& e) override {
 		added = true;
-		// the browser renderer needs the local server; in the module needs none
+		// the server runs only while "Open in browser" is on
 		if (renderMode == RENDER_BROWSER)
 			startBridge();
 	}
@@ -260,7 +291,6 @@ struct Cymatix : Module {
 		json_object_set_new(rootJ, "preview", json_integer(previewWidth));
 		json_object_set_new(rootJ, "previewScale", json_integer(previewScale));
 		json_object_set_new(rootJ, "theme", json_integer(panelTheme));
-		json_object_set_new(rootJ, "render", json_string(renderMode == RENDER_BROWSER ? "browser" : "module"));
 		json_object_set_new(rootJ, "nativeRes", json_integer(nativeRes));
 		std::string code = bridge.getCode();
 		json_object_set_new(rootJ, "code", json_stringn(code.data(), code.size()));
@@ -280,8 +310,6 @@ struct Cymatix : Module {
 			previewScale = clamp((int) json_integer_value(j), 0, 2);
 		if (json_t* j = json_object_get(rootJ, "theme"))
 			panelTheme = clamp((int) json_integer_value(j), 0, 2);
-		if (json_t* j = json_object_get(rootJ, "render"))
-			setRenderMode(std::string(json_string_value(j) ? json_string_value(j) : "") == "browser" ? RENDER_BROWSER : RENDER_MODULE);
 		if (json_t* j = json_object_get(rootJ, "nativeRes"))
 			nativeRes = clamp((int) json_integer_value(j), 0, 3);
 		// "preview" replaced "previewWidth" when Auto came in; older patches get Auto.

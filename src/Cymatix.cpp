@@ -373,28 +373,28 @@ struct PreviewScreen : OpaqueWidget {
 		module->nativeFps = engine->fps();
 	}
 
+	bool paused = false;
+
 	void step() override {
-		if (module && module->renderMode == RENDER_MODULE) {
-			stepNative();
-		}
-		else {
-			if (engine) {
-				// leaving the in-module renderer: free it, the browser takes over
-				engine->releaseGl();
-				engine.reset();
-				web.reset();
-				if (nativeImage >= 0 && nativeVg)
-					nvgDeleteImage(nativeVg, nativeImage);
-				nativeImage = -1;
-				for (int i = 0; i < hb::NUM_OUT; i++)
-					module->bridge.out[i].store(0.f);
+		if (module) {
+			module->updateBrowserToggle();
+			if (!module->browserLive()) {
+				// the module draws, also while waiting for a page and after the tab closes
+				if (paused) {
+					paused = false;
+					lastTime = system::getTime();
+				}
+				stepNative();
 			}
-			if (module)
+			else {
+				// a browser page draws and sets the outputs; the engine waits
+				paused = true;
 				module->nativeRunning = false;
-			if (module && module->bridge.copyFrame(frame, frame.serial))
-				dirty = true;
-			if (module && module->previewWidth < 0)
-				updateAutoWidth();
+				if (module->bridge.copyFrame(frame, frame.serial))
+					dirty = true;
+				if (module->previewWidth < 0)
+					updateAutoWidth();
+			}
 		}
 		OpaqueWidget::step();
 	}
@@ -424,7 +424,7 @@ struct PreviewScreen : OpaqueWidget {
 		// double-click the screen to open the browser view
 		if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && module) {
 			double now = system::getTime();
-			if (now - lastClick < 0.35 && module->renderMode == RENDER_BROWSER)
+			if (now - lastClick < 0.35 && module->browserLive())
 				system::openBrowser(module->url());
 			lastClick = now;
 		}
@@ -474,8 +474,8 @@ struct PreviewScreen : OpaqueWidget {
 			return;
 		}
 		NVGcontext* vg = args.vg;
-		bool native = module && module->renderMode == RENDER_MODULE;
-		bool connected = module && !native && module->bridge.clients.load() > 0;
+		bool native = module && !module->browserLive();
+		bool connected = module && !native;
 		bool shown = false;
 		if (native && engine && engine->displayTexture()) {
 			unsigned tex = engine->displayTexture();
@@ -523,8 +523,8 @@ struct PreviewScreen : OpaqueWidget {
 			auto reg = font("Figtree-Regular.ttf");
 			float cx = box.size.x / 2, cy = box.size.y / 2;
 			if (semi && reg && box.size.x > mm2px(20.f)) {
-				std::string title = !module ? "cymatix" : native ? "Starting…" : "Press OPEN to start the browser view";
-				std::string sub = !module ? "live-coded video in the rack" : native ? "" : module->url();
+				std::string title = !module ? "cymatix" : "Starting…";
+				std::string sub = !module ? "live-coded video in the rack" : "";
 				if (native && engineFailed)
 					title = "The in-module renderer could not start";
 				nvgFontFaceId(vg, semi->handle);
@@ -549,6 +549,8 @@ struct PreviewScreen : OpaqueWidget {
 				std::string s;
 				if (native) {
 					s = string::f("in the module  %.0f fps", module->nativeFps.load());
+					if (module->renderMode == RENDER_BROWSER)
+						s += "  waiting for the browser page";
 				}
 				else {
 					int n = module->bridge.clients.load();
@@ -701,25 +703,29 @@ struct CymatixWidget : ModuleWidget {
 			return;
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Visualizer"));
-		menu->addChild(createIndexSubmenuItem("Draw the patch",
-			{"In the module (no browser)", "In the browser (adds cameras, audio input, datamosh)"},
-			[=]() { return (size_t) m->renderMode; },
-			[=](size_t i) { m->setRenderMode((int) i); }));
-		if (m->renderMode == RENDER_MODULE) {
-			menu->addChild(createIndexSubmenuItem("In-module resolution",
-				{"320 px wide", "640 px wide", "960 px wide", "1280 px wide"},
-				[=]() { return (size_t) m->nativeRes; },
-				[=](size_t i) { m->nativeRes = (int) i; }));
-		}
-		menu->addChild(createMenuItem("Open in browser", m->renderMode == RENDER_MODULE ? "switches to the browser" : m->url(), [=]() { m->openInBrowser(); }));
-		menu->addChild(createMenuItem("Copy address", "", [=]() { glfwSetClipboardString(APP->window->win, m->url().c_str()); }));
-		menu->addChild(createSubmenuItem("Port", string::f("%d", m->bridge.port.load()), [=](Menu* menu) {
+		menu->addChild(createCheckMenuItem("Open in browser", "",
+			[=]() { return m->renderMode == RENDER_BROWSER; },
+			[=]() {
+				if (m->renderMode == RENDER_BROWSER)
+					m->setRenderMode(RENDER_MODULE);
+				else
+					m->openInBrowser();
+			}));
+		menu->addChild(createMenuLabel("Closing the browser tab goes back to the module"));
+		menu->addChild(createIndexSubmenuItem("In-module resolution",
+			{"320 px wide", "640 px wide", "960 px wide", "1280 px wide"},
+			[=]() { return (size_t) m->nativeRes; },
+			[=](size_t i) { m->nativeRes = (int) i; }));
+		if (m->renderMode == RENDER_BROWSER)
+			menu->addChild(createMenuItem("Copy address", m->url(), [=]() { glfwSetClipboardString(APP->window->win, m->url().c_str()); }));
+		menu->addChild(createSubmenuItem("Port", string::f("%d", m->bridge.port.load() ? m->bridge.port.load() : m->preferredPort), [=](Menu* menu) {
 			for (int p = DEFAULT_PORT; p < DEFAULT_PORT + 8; p++) {
 				menu->addChild(createCheckMenuItem(string::f("%d", p), "",
 					[=]() { return m->preferredPort == p; },
 					[=]() {
 						m->preferredPort = p;
-						m->startBridge();
+						if (m->renderMode == RENDER_BROWSER)
+							m->startBridge();
 					}));
 			}
 		}));
